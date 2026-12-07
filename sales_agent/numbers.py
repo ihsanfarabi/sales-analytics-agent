@@ -38,6 +38,8 @@ _QUESTION_YEAR = re.compile(r"(?<![\w.,])\d{4}(?!\w|[.,]\d)")
 _UNITS = {"ribu": -3, "rb": -3, "juta": -6, "jt": -6, "miliar": -9, "triliun": -12}
 _AMOUNT = r"(?P<amount>(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?)"
 _SIGN = r"[-−+]?"
+_PERCENTAGE_NAMES = {"persen", "persentase", "percent", "percentage", "pct"}
+_RATIO_NAMES = {"rasio", "ratio"}
 _PERCENT = re.compile(rf"(?<![\w.,])(?P<sign>{_SIGN}){_AMOUNT}\s*(?:%|persen\b)", re.IGNORECASE)
 _MONEY = re.compile(
     rf"(?<![\w.,])(?P<sign>{_SIGN})(?:(?:Rp|IDR)\.?\s*(?P<after_currency>{_SIGN}))?{_AMOUNT}"
@@ -78,26 +80,45 @@ def _matches_amount(match: re.Match, numbers: set[Decimal], scale: int) -> bool:
 
 def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
     """Terima kalimat jika semua angka didukung hasil kueri atau tahun dalam pertanyaan."""
-    numbers = set()
-    dates = set()
-    for row in result.rows:
-        for value in row:
+    numbers, ratios, percentages = set(), set(), set()
+    dates, labels = set(), set()
+    for index, column in enumerate(result.columns):
+        words = set(re.findall(r"[^\W_]+", column.casefold()))
+        is_percentage = bool(words & _PERCENTAGE_NAMES) or "%" in column
+        is_ratio = bool(words & _RATIO_NAMES)
+        for row in result.rows:
+            value = row[index]
             if isinstance(value, date):
                 dates.update(((value.year, value.month, value.day), (value.year, value.month, None)))
             elif isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
                 number = Decimal(str(value))
                 if number.is_finite():
                     numbers.add(number)
+                    if is_percentage:
+                        percentages.add(number)
+                    elif is_ratio or number.copy_abs() <= 1:
+                        ratios.add(number)
+            elif isinstance(value, str) and value in sentence and re.search(r"\d", value):
+                if any(ch.isalpha() for ch in value) and not any(
+                    pattern.fullmatch(value) for pattern in (_MONEY, _PERCENT, _DATE, _YEAR)
+                ):
+                    labels.add(value)
 
-    if any(_date_parts(match) not in dates for match in _DATE.finditer(sentence)):
+    text = sentence
+    if labels:
+        # Terima angka dalam label utuh yang ada di hasil, misalnya nomor faktur.
+        alternatives = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
+        text = re.sub(rf"(?<![\w-])(?:{alternatives})(?![\w-])", " ", text)
+    if any(_date_parts(match) not in dates for match in _DATE.finditer(text)):
         return False
-    text = _DATE.sub(" ", sentence)
+    text = _DATE.sub(" ", text)
     years = {int(year) for year in _QUESTION_YEAR.findall(question)} | {y for y, _, _ in dates}
 
     # Pertahankan tahun yang belum dikenal agar tetap diperiksa sebagai angka hasil SQL.
     text = _YEAR.sub(lambda m: " " if int(m[1]) in years else m[0], text)
-    if any(not _matches_amount(match, numbers, 2) for match in _PERCENT.finditer(text)):
-        return False
+    for match in _PERCENT.finditer(text):
+        if not (_matches_amount(match, percentages, 0) or _matches_amount(match, ratios, 2)):
+            return False
     text = _PERCENT.sub(" ", text)
     for match in _MONEY.finditer(text):
         scale = _UNITS[match["unit"].lower()] if match["unit"] else 0

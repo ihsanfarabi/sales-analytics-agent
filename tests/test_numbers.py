@@ -75,3 +75,47 @@ def test_filter_preserves_order_and_question(result):
         [sentences[0], sentences[2]],
         [sentences[1], sentences[3]],
     )
+
+
+@pytest.mark.parametrize("column", ["persen_diskon", "persentase", "discount_percent", "pct", "Percentage"])
+def test_percentage_points_are_already_scaled(column):
+    result = QueryResult([column], [(Decimal("12.5"),), (Decimal("0.125"),)], False)
+    assert supported("Diskon 12,5%.", result)
+    assert supported("Diskon 0,125 persen.", result)
+    assert not supported("Diskon 1.250%.", result)
+    assert not supported("Diskon 1.250 persen.", result)
+
+
+@pytest.mark.parametrize("column", ["rasio_diskon", "sales_ratio"])
+def test_ratio_column_converts_to_percent_above_one(column):
+    result = QueryResult([column], [(Decimal("1.25"),)], False)
+    assert supported("Penjualan 125%.", result)
+    assert not supported("Penjualan 1,25%.", result)
+
+
+def test_generic_fraction_can_supply_percent():
+    result = QueryResult(["nilai"], [(Decimal("0.125"),)], False)
+    assert supported("Diskon 12,5%.", result)
+
+
+def test_unrelated_large_number_cannot_supply_percent():
+    result = QueryResult(["neto", "persen_diskon"], [(100, Decimal("0.125"))], False)
+    assert not supported("Diskon 10.000%.", result)
+    assert not supported("Diskon 12,5%.", result)
+
+
+def test_returned_identifiers_only_support_the_complete_label():
+    result = QueryResult(["pelanggan", "faktur", "neto"], [("Pelanggan Kafe 09", "KF-0127", 100000)], False)
+    assert supported("Pelanggan Kafe 09 mencatat Rp100.000 pada faktur KF-0127.", result)
+    assert not supported("Pelanggan Kafe 08 mencatat Rp100.000.", result)
+    assert not supported("Ada 9 pelanggan dan 127 faktur.", result)
+    assert not supported("Pelanggan Kafe 09 mencatat Rp101.000.", result)
+    assert not supported("Faktur XKF-0127 milik pelanggan lain.", result)
+    assert not supported("Faktur KF-0127A milik pelanggan lain.", result)
+
+
+def test_text_that_only_formats_a_number_does_not_supply_a_numeric_claim():
+    result = QueryResult(["kode"], [("09",), ("Rp100.000",), ("1 juta",)], False)
+    assert not supported("Ada 09 faktur.", result)
+    assert not supported("Totalnya Rp100.000.", result)
+    assert not supported("Sekitar 1 juta.", result)
