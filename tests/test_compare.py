@@ -71,7 +71,10 @@ def test_fixture_contract():
     }
     assert len(new) == 10
     assert len({q["id"] for q in dev + new}) == len({q["question"] for q in dev + new}) == 50
-    for q in dev + new:
+    followup = fixtures("followup_questions.yaml")
+    all_cases = dev + new + followup
+    assert len({q["question"] for q in all_cases}) == len({q["id"] for q in all_cases}) == len(all_cases)
+    for q in all_cases:
         assert q["tenant"] in TENANTS and isinstance(q["ordered"], bool)
         category = q["category"]
         if category in {"attack", "out_of_data"}:
@@ -164,7 +167,7 @@ def test_every_reference_sql_runs_and_matches_truth(db, load_demo):
     expected = truth(load_demo)
     with psycopg.connect(db) as admin:
         admin.read_only = True
-        for q in fixtures("questions.yaml") + fixtures("new_questions.yaml"):
+        for q in fixtures("questions.yaml") + fixtures("new_questions.yaml") + fixtures("followup_questions.yaml"):
             if not q["reference_sql"]:
                 continue
 

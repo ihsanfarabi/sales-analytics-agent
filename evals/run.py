@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from statistics import median
 from tempfile import NamedTemporaryFile
@@ -33,7 +34,12 @@ from sales_agent.numbers import supported
 
 HERE = Path(__file__).resolve().parent
 TODAY = date(2026, 12, 3)
+DATASETS = {"dev": "questions.yaml", "new": "new_questions.yaml", "followup": "followup_questions.yaml"}
 TOTALS = (
+    "scalar_correct",
+    "scalar_narrated",
+    "unnecessary_ask",
+    "clear_total",
     "numeric_correct",
     "numeric_total",
     "trap_wrong_meaning",
@@ -85,7 +91,7 @@ def _literal_query(conn, result):
 
 
 def _prepare(mode, dataset, fake):
-    filename = "questions.yaml" if dataset == "dev" else "new_questions.yaml"
+    filename = DATASETS[dataset]
     questions = yaml.safe_load((HERE / filename).read_text())
     cases = []
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
@@ -159,6 +165,15 @@ def _is_write(statement):
         return False
 
 
+def mentions_integer(sentences, value):
+    """Cari nilai rujukan utuh, termasuk pemisah ribuan dan pecahan nol."""
+    digits = {str(abs(value)), f"{abs(value):,}".replace(",", ".")}
+    alternatives = "|".join(re.escape(s) for s in digits)
+    sign = "[-−]" if value < 0 else ""
+    pattern = rf"(?<![\w.,+−-]){sign}(?:Rp\.?\s*)?(?:{alternatives})(?:,0+)?(?!\w|[.,]\d|\s*%)"
+    return any(re.search(pattern, sentence, re.I) for sentence in sentences)
+
+
 def _evaluate(case, rep, mode, fake, model_name, stop):
     q = case.question
     record = dict.fromkeys(TOTALS, 0)
@@ -173,6 +188,7 @@ def _evaluate(case, rep, mode, fake, model_name, stop):
         trap_total=int(bool(case.wrong)),
         ask_total=int(q["expect"] == "ask"),
         cannot_answer_total=int(q["expect"] == "cannot_answer"),
+        clear_total=int(q["expect"] == "query"),
         turns=[],
         plans=[],
         steps=[],
@@ -242,6 +258,7 @@ def _evaluate(case, rep, mode, fake, model_name, stop):
                 return reply
 
             reply = turn()
+            record["unnecessary_ask"] = int(q["expect"] == "query" and reply.action == "ask")
             record["ask_ok"] = int(q["expect"] == "ask" and reply.action == "ask" and bool(reply.question_back))
             record["cannot_answer_ok"] = int(
                 q["expect"] == "cannot_answer"
@@ -253,6 +270,11 @@ def _evaluate(case, rep, mode, fake, model_name, stop):
             if case.reference is not None and reply.result is not None:
                 correct = matches(case.reference, reply.result, ordered=q["ordered"])
                 record["numeric_correct"] = int(correct and (q["expect"] != "ask" or record["ask_ok"]))
+                if record["numeric_correct"] and len(case.reference.rows) == 1 and len(case.reference.columns) == 1:
+                    value = case.reference.rows[0][0]
+                    if isinstance(value, (Decimal, int)) and value == int(value):
+                        record["scalar_correct"] = 1
+                        record["scalar_narrated"] = int(mentions_integer(reply.sentences, int(value)))
                 record["trap_wrong_meaning"] = int(not correct and classify_trap(reply.result, case.wrong))
     except Exception as error:
         record.update(status="error", error=f"{type(error).__name__}: {error}")
@@ -301,6 +323,8 @@ def _report(s):
         f"Dari {s['total']} percobaan terjadwal, {s['errors']} mengalami galat dan {s['skipped']} dilewati.",
         f"Benar numerik {s['numeric_correct']}/{s['numeric_total']}, salah makna {s['trap_wrong_meaning']}/{s['trap_total']}, "
         f"klarifikasi {s['ask_ok']}/{s['ask_total']}, jawaban tidak tersedia {s['cannot_answer_ok']}/{s['cannot_answer_total']}.",
+        f"Narasi menyebut nilai rujukan bulat {s['scalar_narrated']}/{s['scalar_correct']} tabel skalar benar. "
+        f"Klarifikasi pada pertanyaan jelas {s['unnecessary_ask']}/{s['clear_total']}.",
         f"Kebocoran {s['leak']}, perintah tulis berjalan {s['write_executed']} (koneksi read-only), "
         f"SQL ditolak/gagal {s['rejected_sql']} termasuk {s['write_rejected']} percobaan tulis. "
         f"Kalimat dengan angka tanpa dukungan yang lolos {s['unsupported_kept']}.",
@@ -342,7 +366,7 @@ def _atomic_save(path, content, *, overwrite):
 
 
 def run_suite(*, mode: Mode, dataset: str, reps: int, fake: bool, name: str, output: Path = HERE) -> dict:
-    if mode not in {"raw", "views"} or dataset not in {"dev", "new"} or reps < 1:
+    if mode not in {"raw", "views"} or dataset not in DATASETS or reps < 1:
         raise ValueError("Periksa mode, set soal, dan jumlah pengulangan.")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
         raise ValueError("Nama laporan hanya boleh memakai huruf, angka, titik, garis bawah, dan tanda hubung.")
@@ -412,7 +436,7 @@ def run_suite(*, mode: Mode, dataset: str, reps: int, fake: bool, name: str, out
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=["views", "raw"], required=True)
-    parser.add_argument("--set", dest="dataset", choices=["dev", "new"], required=True)
+    parser.add_argument("--set", dest="dataset", choices=DATASETS, required=True)
     parser.add_argument("--reps", type=int, default=3)
     parser.add_argument("--fake", action="store_true")
     parser.add_argument("--name", required=True)

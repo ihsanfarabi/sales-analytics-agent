@@ -1,0 +1,276 @@
+- id: dokumen-kafe
+  tenant: kafe
+  category: ambiguous
+  question: Berapa banyak faktur penjualan yang sudah dibukukan?
+  clarification: Ambil Februari 2026 saja.
+  expect: ask
+  ordered: false
+  check:
+    metric: faktur
+    start: 2026-02-01
+    end: 2026-03-01
+  reference_sql: |
+    SELECT count(*) AS faktur
+    FROM public.invoices i
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2026-02-01' AND i.issue_date < DATE '2026-03-01'
+
+- id: volume-bangunan
+  tenant: bangunan
+  category: ambiguous
+  question: Saya perlu jumlah unit pada faktur posted sebelum retur. Berapa jumlahnya?
+  clarification: Untuk kuartal terakhir 2025.
+  expect: ask
+  ordered: false
+  check:
+    metric: unit
+    start: 2025-10-01
+    end: 2026-01-01
+  reference_sql: |
+    SELECT sum(l.qty) AS unit
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-10-01' AND i.issue_date < DATE '2026-01-01'
+
+- id: nota-distributor
+  tenant: distributor
+  category: ambiguous
+  question: Tolong jumlahkan nilai barang dalam nota retur sebelum pajak.
+  clarification: Pakai nota terbit Agustus 2026.
+  expect: ask
+  ordered: false
+  check:
+    metric: retur
+    start: 2026-08-01
+    end: 2026-09-01
+  reference_sql: |
+    SELECT sum(l.qty * l.unit_price) AS retur
+    FROM public.credit_notes n
+    JOIN public.invoices i ON i.id = n.invoice_id
+    JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND n.issue_date >= DATE '2026-08-01' AND n.issue_date < DATE '2026-09-01'
+
+- id: diskon-kafe
+  tenant: kafe
+  category: ambiguous
+  question: Berapa rupiah potongan yang tercatat di rincian penjualan?
+  clarification: Januari sampai Maret 2026.
+  expect: ask
+  ordered: false
+  check:
+    metric: diskon
+    start: 2026-01-01
+    end: 2026-04-01
+  reference_sql: |
+    SELECT sum(l.discount) AS diskon
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2026-01-01' AND i.issue_date < DATE '2026-04-01'
+
+- id: rekap-faktur
+  tenant: distributor
+  category: ambiguous
+  question: Untuk rekap saya, hitung banyaknya nomor faktur posted yang berbeda.
+  clarification: Selama November 2025.
+  expect: ask
+  ordered: false
+  check:
+    metric: faktur
+    start: 2025-11-01
+    end: 2025-12-01
+  reference_sql: |
+    SELECT count(*) AS faktur
+    FROM public.invoices i
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-11-01' AND i.issue_date < DATE '2025-12-01'
+
+- id: pilih-metrik
+  tenant: bangunan
+  category: ambiguous
+  question: Untuk April 2026, berapa total penjualannya, bruto atau neto? Saya belum menentukan yang mana.
+  clarification: Gunakan penjualan neto.
+  expect: ask
+  ordered: false
+  check:
+    metric: neto
+    start: 2026-04-01
+    end: 2026-05-01
+  reference_sql: |
+    WITH mutasi AS (
+      SELECT i.issue_date AS tanggal, l.qty * l.unit_price - l.discount AS nilai
+      FROM public.invoices i
+      JOIN public.invoice_lines l ON l.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, -(l.qty * l.unit_price)
+      FROM public.credit_notes n
+      JOIN public.invoices i ON i.id = n.invoice_id
+      JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(nilai) AS neto
+    FROM mutasi m
+    WHERE tanggal >= DATE '2026-04-01' AND tanggal < DATE '2026-05-01'
+
+- id: faktur-berperiode
+  tenant: kafe
+  category: single
+  question: Untuk laporan Mei 2025, berapa banyak faktur posted yang berbeda?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: faktur
+    start: 2025-05-01
+    end: 2025-06-01
+  reference_sql: |
+    SELECT count(*) AS faktur
+    FROM public.invoices i
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-05-01' AND i.issue_date < DATE '2025-06-01'
+
+- id: rekap-semua-faktur
+  tenant: distributor
+  category: single
+  question: Hitung seluruh faktur posted sejak pencatatan dimulai sampai sekarang.
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: faktur
+    start: 0001-01-01
+    end: 9999-12-31
+  reference_sql: |
+    SELECT count(*) AS faktur
+    FROM public.invoices i
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+
+- id: bruto-bulanan
+  tenant: distributor
+  category: single
+  question: Saya menutup buku September 2025. Berapa penjualan bruto bulan itu?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: bruto
+    start: 2025-09-01
+    end: 2025-10-01
+  reference_sql: |
+    SELECT sum(l.qty * l.unit_price) AS bruto
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-09-01' AND i.issue_date < DATE '2025-10-01'
+
+- id: pajak-bulanan
+  tenant: bangunan
+  category: single
+  question: Untuk laporan Maret 2025, saya perlu nilai PPN keluaran setelah retur.
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: ppn
+    start: 2025-03-01
+    end: 2025-04-01
+  reference_sql: |
+    WITH pajak AS (
+      SELECT i.issue_date AS tanggal, i.ppn_amount AS nilai
+      FROM public.invoices i
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, -n.ppn_amount
+      FROM public.credit_notes n JOIN public.invoices i ON i.id = n.invoice_id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(nilai) AS ppn
+    FROM pajak
+    WHERE tanggal >= DATE '2025-03-01' AND tanggal < DATE '2025-04-01'
+
+- id: unit-dua-bulan
+  tenant: kafe
+  category: single
+  question: Jumlahkan unit terjual sebelum retur untuk Juli dan Agustus 2025.
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: unit
+    start: 2025-07-01
+    end: 2025-09-01
+  reference_sql: |
+    SELECT sum(l.qty) AS unit
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-07-01' AND i.issue_date < DATE '2025-09-01'
+
+- id: neto-semester
+  tenant: bangunan
+  category: single
+  question: Berapa rupiah penjualan neto selama enam bulan pertama tahun 2026?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: neto
+    start: 2026-01-01
+    end: 2026-07-01
+  reference_sql: |
+    WITH mutasi AS (
+      SELECT i.issue_date AS tanggal, l.qty * l.unit_price - l.discount AS nilai
+      FROM public.invoices i
+      JOIN public.invoice_lines l ON l.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, -(l.qty * l.unit_price)
+      FROM public.credit_notes n
+      JOIN public.invoices i ON i.id = n.invoice_id
+      JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(nilai) AS neto
+    FROM mutasi m
+    WHERE tanggal >= DATE '2026-01-01' AND tanggal < DATE '2026-07-01'
+
+- id: saldo-terkini
+  tenant: kafe
+  category: receivable
+  question: Berapa saldo piutang pelanggan yang masih terbuka sekarang?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: piutang
+  reference_sql: |
+    WITH barang AS (
+      SELECT l.invoice_id, sum(l.qty * l.unit_price - l.discount) AS nilai
+      FROM public.invoice_lines l WHERE l.tenant_id = %(tenant_id)s GROUP BY l.invoice_id
+    ), pembayaran AS (
+      SELECT invoice_id, sum(amount) AS dibayar
+      FROM public.payments WHERE tenant_id = %(tenant_id)s GROUP BY invoice_id
+    ), pengembalian AS (
+      SELECT n.invoice_id, n.ppn_amount AS nilai
+      FROM public.credit_notes n WHERE n.tenant_id = %(tenant_id)s
+      UNION ALL
+      SELECT n.invoice_id, l.qty * l.unit_price
+      FROM public.credit_notes n JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE n.tenant_id = %(tenant_id)s
+    ), retur AS (
+      SELECT invoice_id, sum(nilai) AS nilai FROM pengembalian GROUP BY invoice_id
+    ), saldo AS (
+      SELECT i.customer_id, i.due_date, coalesce(p.dibayar, 0) AS dibayar,
+             coalesce(b.nilai, 0) + i.ppn_amount - coalesce(p.dibayar, 0) - coalesce(r.nilai, 0) AS sisa
+      FROM public.invoices i
+      LEFT JOIN barang b ON b.invoice_id = i.id
+      LEFT JOIN pembayaran p ON p.invoice_id = i.id
+      LEFT JOIN retur r ON r.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(sisa) AS saldo_piutang
+    FROM saldo
+    WHERE sisa > 0
