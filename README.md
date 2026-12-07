@@ -58,6 +58,10 @@ Dua pertanyaan asli yang pernah gagal juga diuji kembali. Ketiga jawaban saldo p
 
 Pada 225 percobaan, skor numerik gabungan naik dari 201/204 menjadi 202/204 dan klarifikasi tetap 39/39. Set pengembangan turun satu jawaban benar karena dua galat validasi perencana dan satu peringkat yang kembali benar. Narasi tren yang menyebut setiap bulan bersama nilainya turun dari 17/18 menjadi 14/18. [Perbandingan per set dan per soal](docs/evaluasi-ulang-views.md)
 
+### Pemulihan perencana dan narasi bulanan
+
+Pada evaluasi setelah perbaikan, keempat set lama mencapai 204/204 hasil numerik benar dengan nol galat. Satu balasan perencana tidak valid pulih pada percobaan berikutnya. Semua 18/18 jawaban tren lama dan 15/15 jawaban pada soal lintas tahun menyebut bulan, tahun, dan nilai rujukan untuk setiap baris. [Tes regresi dan perbandingan evaluasi](docs/evaluasi-retry-dan-tren.md)
+
 ## Cara kerja
 
 ```mermaid
