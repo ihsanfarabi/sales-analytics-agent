@@ -38,6 +38,26 @@ Target yang terlewat pada mode view di set pengembangan adalah klarifikasi. Untu
 
 **Tabel dan narasi.** Filter membuang 55 kalimat pada run pengembangan mode view. Dalam 53 dari 105 percobaan numerik, aplikasi menampilkan tabel dengan pesan pengganti. Misalnya, sebuah kueri hanya mengembalikan angka bruto, sementara kalimat model juga menyebut “Januari 2025”. Karena periode tidak ada di baris hasil, filter membuang kalimat tersebut. Pada set baru, pesan pengganti muncul pada 16 dari 24 percobaan numerik. Skor 100% pada set baru berlaku untuk nilai tabel.
 
+## Uji berpasangan setelah perbaikan
+
+Kami membekukan 13 soal tambahan dan SQL rujukannya pada commit `1997e0d`. Lima soal memerlukan periode, satu memerlukan pilihan bruto atau neto, dan tujuh bisa langsung dijawab. Soal jelas mencakup seluruh riwayat faktur dan saldo piutang terkini. Kedua versi memakai model, tenant, data sintetis, dan tanggal acuan yang sama. Masing-masing menjalankan tiga pengulangan. [Soal dan rujukan](../evals/followup_questions.yaml)
+
+Perencana sekarang membedakan total transaksi yang memerlukan periode dari saldo terkini. Ketika perencana menyatakan periode diperlukan, aplikasi memeriksa kutipannya terhadap pertanyaan atau balasan pengguna. Kutipan kosong atau tidak ditemukan menghasilkan pertanyaan balik sebelum SQL berjalan.
+
+Penyusun jawaban menyebut metrik dan nilai secara langsung. Pemeriksa angka menerima bulan yang sama dengan pertanyaan dalam keterangan metrik yang terbatas. Nilai uang dan jumlah tetap diperiksa terhadap hasil SQL. Jika semua kalimat dibuang dan hasil lengkap hanya memuat satu sel numerik, aplikasi menyalin nilai sel itu dengan format angka Indonesia.
+
+| Ukuran | Sebelum | Sesudah |
+| --- | ---: | ---: |
+| Narasi menyebut nilai rujukan saat tabel benar | 13/32 | 37/37 |
+| Pesan pengganti yang hanya merujuk tabel saat tabel benar | 19/32 | 0/37 |
+| Klarifikasi pada giliran pertama | 11/18 | 18/18 |
+| Klarifikasi pada pertanyaan jelas | 0/21 | 0/21 |
+| Jawaban akhir cocok dengan rujukan | 32/39 | 37/39 |
+| Latensi p95 | 10,7 detik | 16,5 detik |
+| Biaya model untuk 39 percobaan | US$0,022319 | US$0,030559 |
+
+Pemeriksaan jurnal memastikan semua 18 klarifikasi versi baru menanyakan bagian yang kurang. Dua kegagalan numerik terjadi pada pertanyaan saldo piutang. SQL mengelompokkan saldo per pelanggan meski rujukannya meminta satu total. Ukuran narasi pada set ini hanya menilai apakah kalimat menyebut bilangan bulat rujukan saat tabel sudah benar. [Laporan sebelum](../evals/runs/followup-before.md) · [Laporan sesudah](../evals/runs/followup-after.md)
+
 ## Contoh dari dua run pengembangan
 
 “Berapa penjualan neto Mei 2025 yang menjadi pendapatan kafe sebelum PPN?” Rujukan untuk pertanyaan ini adalah **Rp20.941.450**. Menambahkan PPN akan menghasilkan Rp23.245.030. Angka kedua adalah tafsiran keliru yang didaftarkan sebelum run.

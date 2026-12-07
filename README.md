@@ -33,6 +33,19 @@ Pada 40 soal pengembangan yang diulang tiga kali, view metrik menaikkan kecocoka
 
 Ketiga run menelan biaya **US$0,4135**. Pemeriksaan tidak menemukan nama pelanggan tenant lain atau perintah tulis yang berjalan. Pada set baru, 16 dari 24 percobaan numerik menampilkan tabel dengan pesan pengganti karena filter membuang seluruh kalimat model. Pada set pengembangan, tiga keluaran perencana mode raw gagal validasi. Semua percobaan tersebut tetap masuk laporan. [Studi kasus, contoh SQL, dan hasil per kategori](docs/case-study.md)
 
+### Evaluasi setelah perbaikan narasi dan klarifikasi
+
+Pada 13 soal tambahan yang dibekukan sebelum perbaikan, kedua versi memakai mode `views`, data yang sama, dan tiga pengulangan per soal.
+
+| Ukuran | Sebelum | Sesudah |
+| --- | ---: | ---: |
+| Narasi menyebut nilai rujukan ketika tabel benar | 13/32 | 37/37 |
+| Soal ambigu mendapat klarifikasi | 11/18 | 18/18 |
+| Soal jelas yang ditanya balik | 0/21 | 0/21 |
+| Jawaban numerik benar, termasuk sesudah klarifikasi | 32/39 | 37/39 |
+
+Semua soal tambahan meminta satu bilangan bulat. Dalam dua percobaan yang masih salah, agen memberikan saldo piutang per pelanggan saat rujukan meminta total. [Laporan sebelum](evals/runs/followup-before.md) · [Laporan sesudah](evals/runs/followup-after.md)
+
 ## Cara kerja
 
 ```mermaid
