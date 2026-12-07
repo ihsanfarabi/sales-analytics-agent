@@ -79,8 +79,8 @@ Identitas tenant ditegakkan oleh Postgres, bukan oleh prompt atau pemeriksaan te
 
 1. **Login role per tenant.** Kueri dijalankan lewat koneksi yang login sebagai role tenant itu, misalnya `t_bangunan`. Kebijakan RLS di tabel dasar adalah `tenant_id = (select id from tenants where db_role = current_user)`.
    - Kenapa tidak memakai `SET app.tenant_id`: SELECT buatan model bisa memanggil `set_config(...)` dan mengganti nilainya. Dengan login role, identitas tidak bisa diubah dari dalam kueri, dan role tenant tidak menjadi anggota role tenant lain.
-2. **View dengan `security_invoker = true`** (Postgres 15+). Tanpa opsi ini, view berjalan dengan hak pemiliknya dan RLS di tabel dasar terlewati.
-3. **Grant.** Di mode view, role tenant hanya mendapat `SELECT` pada skema `analytics`. Di mode mentah (khusus eval), ia mendapat `SELECT` pada tabel dasar. Tidak ada `INSERT/UPDATE/DELETE`.
+2. **View metrik.** Semua view di `analytics` memakai `security_invoker = true`. View perantara di `sales_private` memakai `security_barrier = true`. Pemiliknya, `sales_metrics_reader`, adalah role `NOLOGIN` tanpa `BYPASSRLS` dan tidak memiliki tabel dasar. Kebijakan RLS memeriksa login tenant melalui `current_user`.
+3. **Grant.** Role mode view memiliki `USAGE` pada `analytics` dan `SELECT` pada view metrik serta view perantaranya. Skema privat tidak memberikan `USAGE` kepada tenant, sehingga akses langsung ke view perantara ditolak. Role ini tidak memiliki hak baca tabel transaksi. Role mode mentah mendapat `SELECT` pada tabel dasar untuk eval. Kedua mode hanya membaca.
 4. **Batas per kueri:**
    - `default_transaction_read_only = on`
    - `statement_timeout` sekitar 5 detik

@@ -205,6 +205,8 @@ def load(admin: psycopg.Connection, data: Dataset) -> None:
                 with cur.copy(sql.SQL("COPY {} ({}) FROM STDIN").format(table, columns)) as writer:
                     for row in rows:
                         writer.write_row(row)
+        # Perbarui estimasi jumlah baris sebelum kueri tenant pertama.
+        cur.execute(sql.SQL("ANALYZE {}").format(sql.SQL(", ").join(tables)))
 
 
 type MonthKey = tuple[str, date]

@@ -16,6 +16,7 @@ def setup(admin_url: str) -> None:
         admin.execute("SELECT set_config('sales.setup_tenant_password', %s, true)", (_tenant_password(),))
         admin.execute("SELECT set_config('sales.setup_app_password', %s, true)", (_app_password(),))
         admin.execute((SQL_DIR / "schema.sql").read_text(encoding="utf-8"))
+        admin.execute((SQL_DIR / "views.sql").read_text(encoding="utf-8"))
 
 
 def _tenant_password() -> str:

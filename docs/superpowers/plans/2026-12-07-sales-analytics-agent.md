@@ -138,7 +138,7 @@ sales-analytics-agent/
 - [x] **Step 4:** Jalankan lagi. Harapannya PASS.
 - [x] **Step 5:** Commit `feat: deterministic synthetic sales data with planted traps`.
 
-**Keputusan sebelum Task 3 (7 Desember 2026).** Role tenant mode view tetap tanpa grant pada tabel transaksi. Desain akses view perlu disepakati sebelum implementasi Task 3.
+**Keputusan sebelum Task 3 (7 Desember 2026).** Role tenant mode view tetap tanpa grant pada tabel transaksi. View metrik memakai `security_invoker` dan membaca view perantara di `sales_private`. Tenant tidak memiliki `USAGE` pada skema privat. Pemilik view perantara adalah role `NOLOGIN` yang tunduk pada RLS.
 
 ### Task 3: View metrik dan `metrics.md`
 
@@ -158,15 +158,15 @@ sales-analytics-agent/
   - Grant `SELECT` pada `analytics.*` ke `t_*`. Mode raw tidak mendapat grant ini.
 - `metrics.md` menjelaskan setiap view, kolom, dan definisinya dalam bahasa Indonesia. Teks ini dikirim ke model.
 
-- [ ] **Step 1: Tulis tes yang gagal**:
+- [x] **Step 1: Tulis tes yang gagal**:
   - `test_neto_matches_truth`, `test_ppn_matches_truth`, `test_piutang_matches_truth`: untuk ketiga tenant, nilai view sebagai `t_<slug>` sama dengan `truth`.
   - `test_views_are_security_invoker`: `pg_class.reloptions` setiap relasi di skema `analytics` memuat `security_invoker=true`.
   - `test_view_rows_respect_rls`: `select count(*) from analytics.penjualan` sebagai `t_kafe` sama dengan jumlah baris truth kafe.
   - `test_metrics_md_names_every_view`
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_views.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Tulis `views.sql` (`create or replace view … with (security_invoker = true)`) dan `metrics.md`.
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS.
-- [ ] **Step 5:** Commit `feat: verified metric views with security_invoker`.
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_views.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Tulis `views.sql` (`create or replace view … with (security_invoker = true)`) dan `metrics.md`.
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS.
+- [x] **Step 5:** Commit `feat: verified metric views with security_invoker`.
 
 ### Task 4: Pemeriksaan SQL (`guard.py`)
 
