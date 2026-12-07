@@ -444,7 +444,7 @@ sales-analytics-agent/
   - biaya/p95 dicatat
 
   Commit.
-- [ ] **Step 2:** `uv run --env-file .env python -m evals.run --mode raw --set dev --reps 3 --name raw-1`. Perkiraan biaya < US$0,50. Konfirmasi saldo kredit dulu.
+- [x] **Step 2:** `uv run --env-file .env python -m evals.run --mode raw --set dev --reps 3 --name raw-1`. Perkiraan biaya < US$0,50. Konfirmasi saldo kredit dulu.
 - [ ] **Step 3:** `… --mode views --set dev --reps 3 --name views-1`
 - [ ] **Step 4:** Perbaiki hanya kegagalan yang jelas bug kode, bukan tuning pada soal. Setiap perbaikan diberi run bernama baru, dan laporan lama tetap disimpan.
 - [ ] **Step 5:** Buka soal baru: `… --mode views --set new --reps 3 --name views-new`.
