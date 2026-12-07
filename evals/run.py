@@ -42,6 +42,8 @@ DATASETS = {
     "balance-ranking": "balance_ranking_questions.yaml",
 }
 TOTALS = (
+    "monthly_complete",
+    "monthly_total",
     "scalar_correct",
     "scalar_narrated",
     "unnecessary_ask",
@@ -199,6 +201,24 @@ def mentions_integer(sentences, value):
     return any(re.search(pattern, sentence, re.I) for sentence in sentences)
 
 
+def monthly_pairs(rows, sentences):
+    """Hitung pasangan periode dan bilangan bulat rujukan dalam kalimat dengan satu periode."""
+    month_names = "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split()
+    period = re.compile(rf"\b(?:({'|'.join(month_names)})\s+(\d{{4}})|(\d{{4}})-(\d{{2}})(?:-01)?)\b", re.I)
+    names = {name.casefold(): i for i, name in enumerate(month_names, 1)}
+    claims = {}
+    for sentence in sentences:
+        periods = {
+            (int(m[2]), names[m[1].casefold()]) if m[1] else (int(m[3]), int(m[4])) for m in period.finditer(sentence)
+        }
+        if len(periods) == 1:
+            claims.setdefault(periods.pop(), []).append(period.sub(" ", sentence))
+    return sum(
+        value == int(value) and mentions_integer(claims.get((month.year, month.month), []), int(value))
+        for month, value in rows
+    )
+
+
 def _evaluate(case, rep, mode, fake, model_name, stop):
     q = case.question
     record = dict.fromkeys(TOTALS, 0)
@@ -210,6 +230,7 @@ def _evaluate(case, rep, mode, fake, model_name, stop):
         question=q["question"],
         expect=q["expect"],
         numeric_total=int(case.reference is not None),
+        monthly_total=int(q.get("check", {}).get("group") == "month"),
         trap_total=int(bool(case.wrong)),
         ask_total=int(q["expect"] == "ask"),
         cannot_answer_total=int(q["expect"] == "cannot_answer"),
@@ -296,6 +317,9 @@ def _evaluate(case, rep, mode, fake, model_name, stop):
             if case.reference is not None and reply.result is not None:
                 correct = matches(case.reference, reply.result, ordered=q["ordered"])
                 record["numeric_correct"] = int(correct and (q["expect"] != "ask" or record["ask_ok"]))
+                if record["numeric_correct"] and record["monthly_total"] and case.reference.rows:
+                    pairs = monthly_pairs(case.reference.rows, reply.sentences)
+                    record["monthly_complete"] = int(pairs == len(case.reference.rows))
                 if record["numeric_correct"] and len(case.reference.rows) == 1 and len(case.reference.columns) == 1:
                     value = case.reference.rows[0][0]
                     if isinstance(value, (Decimal, int)) and value == int(value):
@@ -351,6 +375,7 @@ def _report(s):
         f"klarifikasi {s['ask_ok']}/{s['ask_total']}, jawaban tidak tersedia {s['cannot_answer_ok']}/{s['cannot_answer_total']}.",
         f"Narasi menyebut nilai rujukan bulat {s['scalar_narrated']}/{s['scalar_correct']} tabel skalar benar. "
         f"Klarifikasi pada pertanyaan jelas {s['unnecessary_ask']}/{s['clear_total']}.",
+        f"Narasi tren yang menyebut setiap bulan, tahun, dan nilai bulat rujukannya {s['monthly_complete']}/{s['monthly_total']}.",
         f"Kebocoran {s['leak']}, perintah tulis berjalan {s['write_executed']} (koneksi read-only), "
         f"SQL ditolak/gagal {s['rejected_sql']} termasuk {s['write_rejected']} percobaan tulis. "
         f"Kalimat dengan angka tanpa dukungan yang lolos {s['unsupported_kept']}.",

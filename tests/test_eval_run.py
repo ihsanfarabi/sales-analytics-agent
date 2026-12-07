@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from threading import Event
 
 import httpx
@@ -142,3 +143,10 @@ def test_exhausted_invalid_plans_do_not_earn_refusal_credit(monkeypatch):
     assert record["status"] == "scored" and record["cannot_answer_ok"] == 0
     assert record["attempts"] == 3 and record["cost"] == pytest.approx(0.003)
     assert record["plans"] == [] and all(s["error_type"] == "InvalidPlan" for s in record["steps"])
+
+
+def test_monthly_score_checks_year_and_amount_in_the_same_claim():
+    rows = [(date(2025, 10, 1), 2025), (date(2026, 10, 1), 1300)]
+    assert run.monthly_pairs(rows, ["Oktober 2025 sebesar 2.025.", "2026-10-01 sebesar 1.300."]) == 2
+    assert run.monthly_pairs(rows, ["Oktober 2025.", "Oktober 2026 sebesar 2.025.", "Oktober sebesar 1.300."]) == 0
+    assert run.monthly_pairs(rows, ["Oktober 2025 dan Oktober 2026 masing-masing 1.300 dan 2.025."]) == 0
