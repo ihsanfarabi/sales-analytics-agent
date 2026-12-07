@@ -81,7 +81,14 @@ def test_provider_price_preserves_missing_and_zero(monkeypatch, price, expected)
         "expect": "cannot_answer",
     }
     case = Case(question, None, [], set(), None)
-    payload = {"period": None, "action": "cannot_answer", "sql": "", "question": "", "reason": "Data tidak tersedia."}
+    payload = {
+        "result_shape": None,
+        "period": None,
+        "action": "cannot_answer",
+        "sql": "",
+        "question": "",
+        "reason": "Data tidak tersedia.",
+    }
     response = {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payload)}}], "usage": {}}
     if price is not None:
         response["usage"]["cost"] = price

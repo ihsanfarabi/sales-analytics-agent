@@ -16,6 +16,7 @@ TODAY = date(2026, 12, 3)
 NOVEMBER = date(2026, 11, 1)
 QUESTION = "Berapa penjualan neto bulan lalu?"
 QUERY = Plan(
+    result_shape="table",
     period=None,
     action="query",
     sql="SELECT bulan, neto FROM analytics.penjualan_neto_bulanan WHERE bulan = '2026-11-01'",
@@ -58,7 +59,10 @@ def test_clarification_round_trip(load_demo, headers):
     original = "Berapa penjualan neto?"
     follow_up = "November 2026"
     prompt = "Periode apa yang Anda maksud?"
-    model = FakeModel([Plan(period=None, action="ask", question=prompt, sql="", reason=""), QUERY], [Answer(sentences=[])])
+    model = FakeModel(
+        [Plan(result_shape=None, period=None, action="ask", question=prompt, sql="", reason=""), QUERY],
+        [Answer(sentences=[])],
+    )
     with TestClient(create_app(model, lambda: TODAY)) as client:
         response = client.post("/api/ask", headers=headers, json={"question": original})
         assert response.json()["question_back"] == prompt

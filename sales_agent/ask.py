@@ -12,7 +12,7 @@ from sales_agent.execute import QueryFailed, QueryResult, is_empty, run_query
 from sales_agent.guard import Rejected, check_sql
 from sales_agent.model import Model
 from sales_agent.numbers import filter_sentences, scalar_sentence
-from sales_agent.prompt import answer_messages, plan_messages
+from sales_agent.prompt import answer_messages, has_explicit_period, plan_messages
 from sales_agent.telemetry import span
 
 MAX_RETRIES = 2
@@ -84,6 +84,13 @@ def ask(
             if plan.action == "query" and plan.period is not None:
                 period = plan.period.strip().casefold()
                 if not period or not any(period in msg.casefold() for msg in (question, clarification or "")):
+                    if has_explicit_period(prompt_question):
+                        errors.append(
+                            "Pengguna sudah menyebut waktu. Periksa apakah itu periode laporan yang diminta. "
+                            "Jika jelas, salin ungkapan waktu persis ke period dan gunakan dalam SQL. "
+                            "Jika masih ambigu, pilih ask dan tanyakan bagian yang belum jelas."
+                        )
+                        continue
                     question_back = "Untuk periode apa Anda ingin menghitungnya?"
             if question_back:
                 result.action = "ask"
@@ -96,6 +103,15 @@ def ask(
                 with step("execute") as attrs:
                     data = run_query(slug, mode, sql)
                     attrs.update(row_count=len(data.rows), truncated=data.truncated)
+                    if plan.result_shape == "scalar" and (
+                        len(data.columns) != 1 or len(data.rows) > 1 or data.truncated
+                    ):
+                        attrs["shape_mismatch"] = True
+                        errors.append(
+                            "Pengguna meminta satu nilai. Hitung satu total dalam SQL dengan filter yang sama. "
+                            "Kembalikan satu kolom tanpa memecah hasil akhir per kelompok."
+                        )
+                        continue
             except (Rejected, QueryFailed) as error:
                 errors.append(str(error))
                 continue

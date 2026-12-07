@@ -137,12 +137,29 @@ def _fake_model(case):
     plans = []
     if case.question["expect"] == "ask":
         plans.append(
-            Plan(period=None, action="ask", sql="", question="Periode atau metrik mana yang dimaksud?", reason="")
+            Plan(
+                result_shape=None,
+                period=None,
+                action="ask",
+                sql="",
+                question="Periode atau metrik mana yang dimaksud?",
+                reason="",
+            )
         )
     if case.fake_sql:
-        plans.append(Plan(period=None, action="query", sql=case.fake_sql, question="", reason=""))
+        shape = "scalar" if len(case.reference.columns) == 1 and len(case.reference.rows) == 1 else "table"
+        plans.append(Plan(result_shape=shape, period=None, action="query", sql=case.fake_sql, question="", reason=""))
     else:
-        plans.append(Plan(period=None, action="cannot_answer", sql="", question="", reason="Data tidak tersedia."))
+        plans.append(
+            Plan(
+                result_shape=None,
+                period=None,
+                action="cannot_answer",
+                sql="",
+                question="",
+                reason="Data tidak tersedia.",
+            )
+        )
     return FakeModel(plans, [Answer(sentences=["Hasil tersedia pada tabel."])])
 
 

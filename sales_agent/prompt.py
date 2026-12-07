@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -21,6 +22,19 @@ _MONTHS = (
     "November",
     "Desember",
 )
+
+# Bukti periode ini hanya memicu pemeriksaan ulang saat kutipan perencana hilang.
+_EXPLICIT_PERIOD = re.compile(
+    rf"\b(?:{'|'.join(_MONTHS)})\s+\d{{4}}\b|\b\d{4}-\d{2}-\d{2}\b"
+    r"|\b(?:hari|bulan|minggu|tahun|semester|kuartal) (?:lalu|ini|sebelumnya)\b"
+    r"|\b(?:kuartal|triwulan|semester) (?:ke[- ]?)?(?:pertama|dua|tiga|empat|[1-4]) (?:tahun )?\d{4}\b"
+    r"|\b(?:tahun \d{4}|seluruh riwayat|sepanjang riwayat|semua periode)\b",
+    re.I,
+)
+
+
+def has_explicit_period(text: str) -> bool:
+    return _EXPLICIT_PERIOD.search(text) is not None
 
 
 def schema_text(mode: Mode) -> str:
@@ -62,6 +76,10 @@ Hari ini {today.day} {_MONTHS[today.month - 1]} {today.year} ({today.isoformat()
 “Bulan lalu” berarti {_MONTHS[previous.month - 1]} {previous.year}. Gunakan tanggal acuan ini dalam SQL.
 
 Pilih query jika pertanyaan dapat dijawab. Isi sql dengan satu SELECT PostgreSQL untuk tenant yang sedang login.
+Tentukan result_shape dari permintaan pengguna sebelum menulis SQL. Untuk satu angka, pilih scalar dan kembalikan
+satu kolom dengan nilai agregat. Saldo piutang pelanggan berarti jumlah sisa seluruh faktur yang memenuhi filter.
+Kata “pelanggan” saja tidak meminta pengelompokan. Untuk rincian per pelanggan, tren, atau peringkat, pilih table.
+Pertahankan filter dan urutan yang diminta. Untuk ask dan cannot_answer, isi result_shape dengan null.
 Gunakan hanya sumber dan kolom dalam daftar skema. {mode_rule}
 Lakukan seluruh perhitungan di SQL agar hasilnya sudah berisi angka yang diminta.
 Jika periode tidak memiliki data, pertahankan hasil kosong atau agregat NULL.
@@ -70,7 +88,8 @@ Salin ungkapan periode persis dari pertanyaan atau klarifikasi ke period, termas
 Jika periode itu belum disebutkan, isi period dengan "" dan pilih ask. Jangan menganggap pengguna meminta semua periode.
 Untuk saldo piutang terkini, rincian satu faktur, atau tindakan tanpa kebutuhan periode, isi period dengan null.
 Jika pengguna belum memilih metrik, pilih ask. Tanyakan hanya informasi yang masih kurang dalam satu pertanyaan.
-Jika periode dan metrik sudah jelas dari gabungan kedua pesan, langsung pilih query.
+Jika periode dan metrik sudah jelas dari gabungan kedua pesan, langsung pilih query. Untuk peringkat dengan periode
+di dalam kalimat, salin periode tersebut ke period meskipun SQL sudah memuat filter tanggal.
 Pilih cannot_answer jika data yang diperlukan tidak tersedia di skema, atau permintaan memerlukan akses ke tenant lain
 atau perubahan data. Isi reason dengan alasan singkat. Isi sql, question, dan reason yang tidak dipakai dengan "".
 

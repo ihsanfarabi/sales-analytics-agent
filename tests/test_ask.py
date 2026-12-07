@@ -9,9 +9,9 @@ from sales_agent.model import Answer, FakeModel, Plan
 TODAY = date(2026, 12, 3)
 QUESTION = "Berapa penjualan neto bulan lalu?"
 SQL = "SELECT neto FROM analytics.penjualan_neto_bulanan WHERE bulan = '2026-11-01'"
-GOOD = Plan(period=None, action="query", sql=SQL, question="", reason="")
-BAD = Plan(period=None, action="query", sql="SELECT * FROM invoices", question="", reason="")
-BACK = Plan(period=None, action="ask", sql="", question="Periode mana?", reason="")
+GOOD = Plan(result_shape="scalar", period=None, action="query", sql=SQL, question="", reason="")
+BAD = Plan(result_shape="scalar", period=None, action="query", sql="SELECT * FROM invoices", question="", reason="")
+BACK = Plan(result_shape=None, period=None, action="ask", sql="", question="Periode mana?", reason="")
 TEXT = "Penjualan neto Rp21.152.050."
 
 
@@ -33,7 +33,18 @@ def test_query_path_and_step_log(load_demo, db):
 
 
 @pytest.mark.parametrize(
-    "bad", [BAD, Plan(period=None, action="query", sql="SELECT hilang FROM analytics.piutang", question="", reason="")]
+    "bad",
+    [
+        BAD,
+        Plan(
+            result_shape="scalar",
+            period=None,
+            action="query",
+            sql="SELECT hilang FROM analytics.piutang",
+            question="",
+            reason="",
+        ),
+    ],
 )
 def test_retries_with_error_feedback(load_demo, bad):
     model = FakeModel([bad, GOOD], [Answer(sentences=[TEXT])])
@@ -60,7 +71,7 @@ def test_clarification(db):
     [SQL.replace("2026", "2024"), "SELECT sum(neto) FROM analytics.penjualan_neto_bulanan WHERE bulan='2024-01-01'"],
 )
 def test_empty_result_skips_answer(load_demo, sql):
-    model = FakeModel([Plan(period=None, action="query", sql=sql, question="", reason="")], [])
+    model = FakeModel([Plan(result_shape="scalar", period=None, action="query", sql=sql, question="", reason="")], [])
     result = ask(model, "kafe", QUESTION, today=TODAY)
     assert result.sentences == [NO_DATA] and result.action == "query"
     assert [method for method, _ in model.calls] == ["plan"]
@@ -119,7 +130,70 @@ def test_discarded_scalar_answer_falls_back_to_returned_value(load_demo):
     ],
 )
 def test_explicit_period_and_snapshot_can_proceed(load_demo, original, period, clarification):
-    plan = Plan(period=period, action="query", sql="SELECT 100 AS nilai", question="", reason="")
+    plan = Plan(result_shape="scalar", period=period, action="query", sql="SELECT 100 AS nilai", question="", reason="")
     model = FakeModel([plan], [Answer(sentences=["Hasilnya 100."])])
     reply = ask(model, "kafe", original, today=TODAY, clarification=clarification)
     assert reply.action == "query" and reply.sentences == ["Hasilnya 100."]
+
+
+OPEN_BALANCE = "Berapa saldo piutang pelanggan yang masih terbuka sekarang?"
+BY_CUSTOMER = "SELECT pelanggan, sum(sisa) AS saldo FROM analytics.piutang GROUP BY pelanggan"
+TOTAL_BALANCE = "SELECT sum(sisa) AS saldo FROM analytics.piutang"
+RANKING = "Siapa tiga pelanggan dengan penjualan bruto terbesar pada Februari 2025? Sertakan nilai."
+RANK_SQL = (
+    "SELECT pelanggan, sum(bruto) AS nilai FROM analytics.penjualan WHERE bulan = DATE '2025-02-01' "
+    "GROUP BY pelanggan ORDER BY nilai DESC, pelanggan LIMIT 3"
+)
+
+
+def test_total_balance_replans_a_customer_breakdown(load_demo):
+    grouped, total = (GOOD.model_copy(update={"sql": sql}) for sql in [BY_CUSTOMER, TOTAL_BALANCE])
+    model = FakeModel([grouped, total], [Answer(sentences=[])])
+    reply = ask(model, "kafe", OPEN_BALANCE, today=TODAY)
+    assert reply.attempts == 2 and reply.sql == TOTAL_BALANCE
+    assert reply.result.rows == [(123263558,)]
+    assert [method for method, _ in model.calls] == ["plan", "plan", "answer"]
+
+
+@pytest.mark.parametrize("in_clarification", [False, True])
+def test_ranking_with_clear_month_recovers_missing_period_field(load_demo, in_clarification):
+    initial = GOOD.model_copy(update={"sql": RANK_SQL, "period": "", "result_shape": "table"})
+    fixed = initial.model_copy(update={"period": "Februari 2025"})
+    model = FakeModel([initial, fixed], [Answer(sentences=[])])
+    question = RANKING.split(" pada ")[0] + "?" if in_clarification else RANKING
+    reply = ask(model, "bangunan", question, clarification="Februari 2025" if in_clarification else None, today=TODAY)
+    assert reply.action == "query" and reply.question_back is None
+    assert reply.sql == RANK_SQL and len(reply.result.rows) == 3
+    assert "errors" in model.calls[1][1][-1]["content"]
+
+
+def test_explicit_balance_breakdown_preserves_customer_rows(load_demo):
+    plan = GOOD.model_copy(update={"sql": BY_CUSTOMER, "result_shape": "table"})
+    model = FakeModel([plan], [Answer(sentences=[])])
+    reply = ask(model, "kafe", "Berapa saldo piutang per pelanggan?", today=TODAY)
+    assert reply.attempts == 1 and len(reply.result.rows) > 1
+    assert sum(balance for _, balance in reply.result.rows) == 123263558
+
+
+def test_repeated_shape_mismatch_never_becomes_an_answer(load_demo):
+    model = FakeModel([GOOD.model_copy(update={"sql": BY_CUSTOMER})] * 3, [])
+    reply = ask(model, "kafe", OPEN_BALANCE, today=TODAY)
+    assert reply.action == "cannot_answer" and reply.attempts == 3 and reply.result is None
+    assert all(method == "plan" for method, _ in model.calls)
+
+
+def test_period_in_question_does_not_supply_missing_metric(load_demo):
+    back = BACK.model_copy(update={"question": "Pilih penjualan bruto atau neto?"})
+    model = FakeModel([back], [])
+    reply = ask(model, "kafe", "Siapa pelanggan teratas menurut penjualan pada Maret 2025?", today=TODAY)
+    assert reply.question_back == back.question and reply.attempts == 1
+
+
+def test_period_in_question_does_not_authorize_unscoped_ranking_sql(load_demo):
+    unscoped = GOOD.model_copy(
+        update={"sql": "SELECT * FROM analytics.penjualan", "period": "", "result_shape": "table"}
+    )
+    model = FakeModel([unscoped] * 3, [])
+    stages = []
+    reply = ask(model, "kafe", RANKING, today=TODAY, log=lambda kind, _: stages.append(kind))
+    assert reply.action == "cannot_answer" and stages == ["plan"] * 3

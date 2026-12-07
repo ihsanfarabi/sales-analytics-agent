@@ -12,6 +12,7 @@ DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1017"
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    result_shape: Literal["scalar", "table"] | None
     period: str | None
     action: Literal["query", "ask", "cannot_answer"]
     sql: str
@@ -23,6 +24,8 @@ class Plan(BaseModel):
         fields = {"query": self.sql, "ask": self.question, "cannot_answer": self.reason}
         if not fields[self.action].strip() or any(value for action, value in fields.items() if action != self.action):
             raise ValueError("Isi hanya kolom yang sesuai dengan tindakan. Kolom lain harus berisi string kosong.")
+        if (self.action == "query") != (self.result_shape is not None):
+            raise ValueError("Tetapkan result_shape hanya untuk query.")
         return self
 
 

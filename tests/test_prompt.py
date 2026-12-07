@@ -14,7 +14,7 @@ from sales_agent.prompt import answer_messages, plan_messages, schema_text
 
 TODAY = date(2026, 12, 3)
 METRICS = Path(__file__).parents[1] / "sales_agent" / "metrics.md"
-QUERY = {"period": None, "action": "query", "sql": "SELECT 1", "question": "", "reason": ""}
+QUERY = {"result_shape": "scalar", "period": None, "action": "query", "sql": "SELECT 1", "question": "", "reason": ""}
 
 
 @pytest.mark.parametrize(
@@ -85,6 +85,8 @@ def test_schema_is_strict(cls):
         {"action": "query", "sql": "SELECT 1"},
         {**QUERY, "action": "other"},
         {**QUERY, "extra": 1},
+        {**QUERY, "result_shape": None},
+        {**QUERY, "action": "ask", "sql": "", "question": "Periode mana?"},
         {**QUERY, "sql": ""},
         {**QUERY, "question": "Periode mana?"},
     ],
@@ -144,7 +146,7 @@ def test_openrouter_rejects_invalid_response(body):
 
 
 def test_fake_model_records_calls_and_replays_exceptions():
-    plan = Plan(period=None, action="ask", sql="", question="Periode mana?", reason="")
+    plan = Plan(result_shape=None, period=None, action="ask", sql="", question="Periode mana?", reason="")
     answer = Answer(sentences=["Neto Rp250.000."])
     messages = [{"role": "user", "content": "Berapa penjualan?"}]
     model = FakeModel(plans=[RuntimeError("model gagal"), plan], answers=[answer])
