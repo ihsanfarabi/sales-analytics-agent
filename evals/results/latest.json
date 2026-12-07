@@ -1,12 +1,12 @@
 {
-  "name": "balance-ranking-after",
+  "name": "views-recheck-balance-ranking",
   "mode": "views",
   "dataset": "balance-ranking",
   "reps": 3,
   "fake": false,
   "model": "deepseek/deepseek-v4.1-flash-1017",
-  "created_at": "2026-12-07T15:41:20.900408+00:00",
-  "journal": "20261207T154120900408Z-balance-ranking-after.jsonl",
+  "created_at": "2026-12-07T15:53:33.468985+00:00",
+  "journal": "20261207T155333468985Z-views-recheck-balance-ranking.jsonl",
   "scalar_correct": 12,
   "scalar_narrated": 12,
   "unnecessary_ask": 0,
@@ -29,11 +29,11 @@
   "total": 36,
   "errors": 0,
   "skipped": 0,
-  "seconds_p50": 8.195699999999999,
-  "seconds_p95": 14.657,
-  "known_cost": 0.03254984261,
-  "cost": 0.03254984261,
-  "cost_per_question": 0.0009041622947222221,
+  "seconds_p50": 7.94405,
+  "seconds_p95": 19.7479,
+  "known_cost": 0.02811687969,
+  "cost": 0.02811687969,
+  "cost_per_question": 0.0007810244358333334,
   "attempt_distribution": {
     "1": 30,
     "2": 6
@@ -62,11 +62,11 @@
       "total": 6,
       "errors": 0,
       "skipped": 0,
-      "seconds_p50": 11.725999999999999,
-      "seconds_p95": 20.4973,
-      "known_cost": 0.00711882275,
-      "cost": 0.00711882275,
-      "cost_per_question": 0.0011864704583333333,
+      "seconds_p50": 14.9407,
+      "seconds_p95": 19.7479,
+      "known_cost": 0.00716744816,
+      "cost": 0.00716744816,
+      "cost_per_question": 0.0011945746933333334,
       "attempt_distribution": {
         "2": 6
       }
@@ -94,11 +94,11 @@
       "total": 6,
       "errors": 0,
       "skipped": 0,
-      "seconds_p50": 9.710999999999999,
-      "seconds_p95": 14.5304,
-      "known_cost": 0.0054024909,
-      "cost": 0.0054024909,
-      "cost_per_question": 0.0009004151500000001,
+      "seconds_p50": 7.7733,
+      "seconds_p95": 30.8517,
+      "known_cost": 0.00568597532,
+      "cost": 0.00568597532,
+      "cost_per_question": 0.0009476625533333333,
       "attempt_distribution": {
         "1": 6
       }
@@ -126,11 +126,11 @@
       "total": 12,
       "errors": 0,
       "skipped": 0,
-      "seconds_p50": 5.94345,
-      "seconds_p95": 13.3683,
-      "known_cost": 0.008760678,
-      "cost": 0.008760678,
-      "cost_per_question": 0.0007300564999999999,
+      "seconds_p50": 6.9503,
+      "seconds_p95": 11.1116,
+      "known_cost": 0.00522259082,
+      "cost": 0.00522259082,
+      "cost_per_question": 0.0004352159016666667,
       "attempt_distribution": {
         "1": 12
       }
@@ -158,11 +158,11 @@
       "total": 12,
       "errors": 0,
       "skipped": 0,
-      "seconds_p50": 8.195699999999999,
-      "seconds_p95": 13.2199,
-      "known_cost": 0.011267850959999999,
-      "cost": 0.011267850959999999,
-      "cost_per_question": 0.0009389875799999999,
+      "seconds_p50": 8.8997,
+      "seconds_p95": 13.5122,
+      "known_cost": 0.01004086539,
+      "cost": 0.01004086539,
+      "cost_per_question": 0.0008367387825000001,
       "attempt_distribution": {
         "1": 12
       }

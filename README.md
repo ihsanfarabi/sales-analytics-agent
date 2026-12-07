@@ -54,6 +54,10 @@ Pada 12 soal baru dengan tiga pengulangan, jawaban numerik meningkat dari 32/36 
 
 Dua pertanyaan asli yang pernah gagal juga diuji kembali. Ketiga jawaban saldo piutang kafe menghasilkan satu total Rp123.263.558. Ketiga jawaban peringkat bruto Februari 2025 menampilkan tiga pelanggan beserta nilainya dalam urutan yang benar pada giliran pertama. [Jurnal enam percobaan](evals/results/runs/20261207T154227816223Z-balance-ranking-originals.jsonl)
 
+### Evaluasi ulang seluruh set di mode `views`
+
+Pada 225 percobaan, skor numerik gabungan naik dari 201/204 menjadi 202/204 dan klarifikasi tetap 39/39. Set pengembangan turun satu jawaban benar karena dua galat validasi perencana dan satu peringkat yang kembali benar. Narasi tren yang menyebut setiap bulan bersama nilainya turun dari 17/18 menjadi 14/18. [Perbandingan per set dan per soal](docs/evaluasi-ulang-views.md)
+
 ## Cara kerja
 
 ```mermaid
