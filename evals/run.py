@@ -34,7 +34,12 @@ from sales_agent.numbers import supported
 
 HERE = Path(__file__).resolve().parent
 TODAY = date(2026, 12, 3)
-DATASETS = {"dev": "questions.yaml", "new": "new_questions.yaml", "followup": "followup_questions.yaml"}
+DATASETS = {
+    "dev": "questions.yaml",
+    "new": "new_questions.yaml",
+    "followup": "followup_questions.yaml",
+    "balance-ranking": "balance_ranking_questions.yaml",
+}
 TOTALS = (
     "scalar_correct",
     "scalar_narrated",

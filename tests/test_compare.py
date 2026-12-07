@@ -7,6 +7,7 @@ import psycopg
 import yaml
 
 from evals.compare import classify_trap, matches
+from evals.run import DATASETS
 from sales_agent.db import TENANTS
 from sales_agent.execute import QueryResult
 from sales_agent.synth import truth
@@ -71,8 +72,7 @@ def test_fixture_contract():
     }
     assert len(new) == 10
     assert len({q["id"] for q in dev + new}) == len({q["question"] for q in dev + new}) == 50
-    followup = fixtures("followup_questions.yaml")
-    all_cases = dev + new + followup
+    all_cases = [q for file in DATASETS.values() for q in fixtures(file)]
     assert len({q["question"] for q in all_cases}) == len({q["id"] for q in all_cases}) == len(all_cases)
     for q in all_cases:
         assert q["tenant"] in TENANTS and isinstance(q["ordered"], bool)
@@ -159,7 +159,7 @@ def expected_rows(q, data, expected):
     if group == "month":
         rows = sorted(counter.items())
     else:
-        rows = sorted(counter.items(), key=lambda item: (-item[1], item[0]))[: spec["limit"]]
+        rows = sorted(counter.items(), key=lambda item: (-item[1], item[0]))[: spec.get("limit")]
     return result([group, metric], rows)
 
 
@@ -167,7 +167,7 @@ def test_every_reference_sql_runs_and_matches_truth(db, load_demo):
     expected = truth(load_demo)
     with psycopg.connect(db) as admin:
         admin.read_only = True
-        for q in fixtures("questions.yaml") + fixtures("new_questions.yaml") + fixtures("followup_questions.yaml"):
+        for q in (q for file in DATASETS.values() for q in fixtures(file)):
             if not q["reference_sql"]:
                 continue
 

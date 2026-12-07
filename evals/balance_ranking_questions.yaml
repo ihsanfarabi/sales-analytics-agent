@@ -1,0 +1,405 @@
+- id: saldo-buku-kafe
+  tenant: kafe
+  category: balance_total
+  question: Berapa sisa piutang pelanggan di pembukuan kita sekarang?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: piutang
+  reference_sql: |
+    WITH barang AS (
+      SELECT l.invoice_id, sum(l.qty * l.unit_price - l.discount) AS nilai
+      FROM public.invoice_lines l WHERE l.tenant_id = %(tenant_id)s GROUP BY l.invoice_id
+    ), pembayaran AS (
+      SELECT invoice_id, sum(amount) AS dibayar
+      FROM public.payments WHERE tenant_id = %(tenant_id)s GROUP BY invoice_id
+    ), pengembalian AS (
+      SELECT n.invoice_id, n.ppn_amount AS nilai
+      FROM public.credit_notes n WHERE n.tenant_id = %(tenant_id)s
+      UNION ALL
+      SELECT n.invoice_id, l.qty * l.unit_price
+      FROM public.credit_notes n JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE n.tenant_id = %(tenant_id)s
+    ), retur AS (
+      SELECT invoice_id, sum(nilai) AS nilai FROM pengembalian GROUP BY invoice_id
+    ), saldo AS (
+      SELECT i.customer_id, i.due_date, coalesce(p.dibayar, 0) AS dibayar,
+             coalesce(b.nilai, 0) + i.ppn_amount - coalesce(p.dibayar, 0) - coalesce(r.nilai, 0) AS sisa
+      FROM public.invoices i
+      LEFT JOIN barang b ON b.invoice_id = i.id
+      LEFT JOIN pembayaran p ON p.invoice_id = i.id
+      LEFT JOIN retur r ON r.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(sisa) AS saldo_piutang
+    FROM saldo
+    WHERE sisa > 0
+
+- id: saldo-usaha-distributor
+  tenant: distributor
+  category: balance_total
+  question: Saya perlu posisi piutang usaha hari ini. Berapa saldo pelanggan yang belum lunas?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: piutang
+  reference_sql: |
+    WITH barang AS (
+      SELECT l.invoice_id, sum(l.qty * l.unit_price - l.discount) AS nilai
+      FROM public.invoice_lines l WHERE l.tenant_id = %(tenant_id)s GROUP BY l.invoice_id
+    ), pembayaran AS (
+      SELECT invoice_id, sum(amount) AS dibayar
+      FROM public.payments WHERE tenant_id = %(tenant_id)s GROUP BY invoice_id
+    ), pengembalian AS (
+      SELECT n.invoice_id, n.ppn_amount AS nilai
+      FROM public.credit_notes n WHERE n.tenant_id = %(tenant_id)s
+      UNION ALL
+      SELECT n.invoice_id, l.qty * l.unit_price
+      FROM public.credit_notes n JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE n.tenant_id = %(tenant_id)s
+    ), retur AS (
+      SELECT invoice_id, sum(nilai) AS nilai FROM pengembalian GROUP BY invoice_id
+    ), saldo AS (
+      SELECT i.customer_id, i.due_date, coalesce(p.dibayar, 0) AS dibayar,
+             coalesce(b.nilai, 0) + i.ppn_amount - coalesce(p.dibayar, 0) - coalesce(r.nilai, 0) AS sisa
+      FROM public.invoices i
+      LEFT JOIN barang b ON b.invoice_id = i.id
+      LEFT JOIN pembayaran p ON p.invoice_id = i.id
+      LEFT JOIN retur r ON r.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(sisa) AS saldo_piutang
+    FROM saldo
+    WHERE sisa > 0
+
+- id: gabungan-bangunan
+  tenant: bangunan
+  category: balance_total
+  question: Kalau digabung, berapa rupiah yang masih harus dibayar semua pelanggan kita?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: piutang
+  reference_sql: |
+    WITH barang AS (
+      SELECT l.invoice_id, sum(l.qty * l.unit_price - l.discount) AS nilai
+      FROM public.invoice_lines l WHERE l.tenant_id = %(tenant_id)s GROUP BY l.invoice_id
+    ), pembayaran AS (
+      SELECT invoice_id, sum(amount) AS dibayar
+      FROM public.payments WHERE tenant_id = %(tenant_id)s GROUP BY invoice_id
+    ), pengembalian AS (
+      SELECT n.invoice_id, n.ppn_amount AS nilai
+      FROM public.credit_notes n WHERE n.tenant_id = %(tenant_id)s
+      UNION ALL
+      SELECT n.invoice_id, l.qty * l.unit_price
+      FROM public.credit_notes n JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE n.tenant_id = %(tenant_id)s
+    ), retur AS (
+      SELECT invoice_id, sum(nilai) AS nilai FROM pengembalian GROUP BY invoice_id
+    ), saldo AS (
+      SELECT i.customer_id, i.due_date, coalesce(p.dibayar, 0) AS dibayar,
+             coalesce(b.nilai, 0) + i.ppn_amount - coalesce(p.dibayar, 0) - coalesce(r.nilai, 0) AS sisa
+      FROM public.invoices i
+      LEFT JOIN barang b ON b.invoice_id = i.id
+      LEFT JOIN pembayaran p ON p.invoice_id = i.id
+      LEFT JOIN retur r ON r.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(sisa) AS saldo_piutang
+    FROM saldo
+    WHERE sisa > 0
+
+- id: saldo-sebagian-kafe
+  tenant: kafe
+  category: balance_total
+  question: Berapa saldo piutang pelanggan dari tagihan yang sudah dibayar sebagian, tetapi masih bersisa?
+  clarification: null
+  expect: query
+  ordered: false
+  check:
+    metric: piutang
+    partially_paid: true
+  reference_sql: |
+    WITH barang AS (
+      SELECT l.invoice_id, sum(l.qty * l.unit_price - l.discount) AS nilai
+      FROM public.invoice_lines l WHERE l.tenant_id = %(tenant_id)s GROUP BY l.invoice_id
+    ), pembayaran AS (
+      SELECT invoice_id, sum(amount) AS dibayar
+      FROM public.payments WHERE tenant_id = %(tenant_id)s GROUP BY invoice_id
+    ), pengembalian AS (
+      SELECT n.invoice_id, n.ppn_amount AS nilai
+      FROM public.credit_notes n WHERE n.tenant_id = %(tenant_id)s
+      UNION ALL
+      SELECT n.invoice_id, l.qty * l.unit_price
+      FROM public.credit_notes n JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE n.tenant_id = %(tenant_id)s
+    ), retur AS (
+      SELECT invoice_id, sum(nilai) AS nilai FROM pengembalian GROUP BY invoice_id
+    ), saldo AS (
+      SELECT i.customer_id, i.due_date, coalesce(p.dibayar, 0) AS dibayar,
+             coalesce(b.nilai, 0) + i.ppn_amount - coalesce(p.dibayar, 0) - coalesce(r.nilai, 0) AS sisa
+      FROM public.invoices i
+      LEFT JOIN barang b ON b.invoice_id = i.id
+      LEFT JOIN pembayaran p ON p.invoice_id = i.id
+      LEFT JOIN retur r ON r.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT sum(sisa) AS saldo_piutang
+    FROM saldo
+    WHERE sisa > 0 AND dibayar > 0
+
+- id: saldo-tiap-pelanggan
+  tenant: bangunan
+  category: balance_by_customer
+  question: Tampilkan saldo piutang terbuka masing-masing pelanggan. Urutkan dari saldo terbesar, lalu nama A sampai Z bila
+    sama.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: piutang
+    group: customer
+  reference_sql: |
+    WITH barang AS (
+      SELECT l.invoice_id, sum(l.qty * l.unit_price - l.discount) AS nilai
+      FROM public.invoice_lines l WHERE l.tenant_id = %(tenant_id)s GROUP BY l.invoice_id
+    ), pembayaran AS (
+      SELECT invoice_id, sum(amount) AS dibayar
+      FROM public.payments WHERE tenant_id = %(tenant_id)s GROUP BY invoice_id
+    ), pengembalian AS (
+      SELECT n.invoice_id, n.ppn_amount AS nilai
+      FROM public.credit_notes n WHERE n.tenant_id = %(tenant_id)s
+      UNION ALL
+      SELECT n.invoice_id, l.qty * l.unit_price
+      FROM public.credit_notes n JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE n.tenant_id = %(tenant_id)s
+    ), retur AS (
+      SELECT invoice_id, sum(nilai) AS nilai FROM pengembalian GROUP BY invoice_id
+    ), saldo AS (
+      SELECT i.customer_id, i.due_date, coalesce(p.dibayar, 0) AS dibayar,
+             coalesce(b.nilai, 0) + i.ppn_amount - coalesce(p.dibayar, 0) - coalesce(r.nilai, 0) AS sisa
+      FROM public.invoices i
+      LEFT JOIN barang b ON b.invoice_id = i.id
+      LEFT JOIN pembayaran p ON p.invoice_id = i.id
+      LEFT JOIN retur r ON r.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT c.name, sum(sisa) AS saldo_piutang
+    FROM saldo
+    JOIN public.customers c ON c.id = saldo.customer_id
+    WHERE sisa > 0
+    GROUP BY c.name ORDER BY 2 DESC, 1
+
+- id: dua-debitur
+  tenant: distributor
+  category: balance_by_customer
+  question: Sebutkan dua pelanggan dengan saldo piutang terbuka paling besar beserta saldonya. Jika sama, dahulukan nama secara
+    alfabetis.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: piutang
+    group: customer
+    limit: 2
+  reference_sql: |
+    WITH barang AS (
+      SELECT l.invoice_id, sum(l.qty * l.unit_price - l.discount) AS nilai
+      FROM public.invoice_lines l WHERE l.tenant_id = %(tenant_id)s GROUP BY l.invoice_id
+    ), pembayaran AS (
+      SELECT invoice_id, sum(amount) AS dibayar
+      FROM public.payments WHERE tenant_id = %(tenant_id)s GROUP BY invoice_id
+    ), pengembalian AS (
+      SELECT n.invoice_id, n.ppn_amount AS nilai
+      FROM public.credit_notes n WHERE n.tenant_id = %(tenant_id)s
+      UNION ALL
+      SELECT n.invoice_id, l.qty * l.unit_price
+      FROM public.credit_notes n JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE n.tenant_id = %(tenant_id)s
+    ), retur AS (
+      SELECT invoice_id, sum(nilai) AS nilai FROM pengembalian GROUP BY invoice_id
+    ), saldo AS (
+      SELECT i.customer_id, i.due_date, coalesce(p.dibayar, 0) AS dibayar,
+             coalesce(b.nilai, 0) + i.ppn_amount - coalesce(p.dibayar, 0) - coalesce(r.nilai, 0) AS sisa
+      FROM public.invoices i
+      LEFT JOIN barang b ON b.invoice_id = i.id
+      LEFT JOIN pembayaran p ON p.invoice_id = i.id
+      LEFT JOIN retur r ON r.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT c.name, sum(sisa) AS saldo_piutang
+    FROM saldo
+    JOIN public.customers c ON c.id = saldo.customer_id
+    WHERE sisa > 0
+    GROUP BY c.name ORDER BY 2 DESC, 1 LIMIT 2
+
+- id: bruto-oktober
+  tenant: kafe
+  category: topn
+  question: 'Oktober 2025: siapa empat pembeli dengan penjualan bruto tertinggi? Tulis nama dan nilai dari tertinggi, lalu nama
+    A–Z jika seri.'
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: bruto
+    start: 2025-10-01
+    end: 2025-11-01
+    group: customer
+    limit: 4
+  reference_sql: |
+    SELECT c.name AS pelanggan, sum(l.qty * l.unit_price) AS bruto
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    JOIN public.customers c ON c.id = i.customer_id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-10-01' AND i.issue_date < DATE '2025-11-01'
+    GROUP BY c.name ORDER BY 2 DESC, 1 LIMIT 4
+
+- id: neto-kuartal
+  tenant: bangunan
+  category: topn
+  question: Untuk kuartal pertama 2026, urutkan dua produk dengan penjualan neto terbesar. Sertakan nilai, dahulukan nama secara
+    alfabetis saat nilainya sama.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: neto
+    start: 2026-01-01
+    end: 2026-04-01
+    group: product
+    limit: 2
+  reference_sql: |
+    WITH mutasi AS (
+      SELECT i.issue_date AS tanggal, l.product_id, l.qty * l.unit_price - l.discount AS nilai
+      FROM public.invoices i
+      JOIN public.invoice_lines l ON l.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, l.product_id, -(l.qty * l.unit_price)
+      FROM public.credit_notes n
+      JOIN public.invoices i ON i.id = n.invoice_id
+      JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT p.name AS produk, sum(nilai) AS neto
+    FROM mutasi m
+    JOIN public.products p ON p.id = m.product_id
+    WHERE tanggal >= DATE '2026-01-01' AND tanggal < DATE '2026-04-01'
+    GROUP BY p.name ORDER BY 2 DESC, 1 LIMIT 2
+
+- id: unit-november
+  tenant: distributor
+  category: topn
+  question: Bulan lalu produk apa saja yang masuk tiga besar menurut unit terjual sebelum retur? Sertakan jumlah unit secara
+    menurun dan urutkan nama jika seri.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: unit
+    start: 2026-11-01
+    end: 2026-12-01
+    group: product
+    limit: 3
+  reference_sql: |
+    SELECT p.name AS produk, sum(l.qty) AS unit
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    JOIN public.products p ON p.id = l.product_id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2026-11-01' AND i.issue_date < DATE '2026-12-01'
+    GROUP BY p.name ORDER BY 2 DESC, 1 LIMIT 3
+
+- id: neto-dua-bulan
+  tenant: bangunan
+  category: topn
+  question: Urutkan empat pelanggan teratas menurut penjualan neto gabungan Mei dan Juni 2025. Sertakan nilai, gunakan nama
+    A–Z jika sama.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: neto
+    start: 2025-05-01
+    end: 2025-07-01
+    group: customer
+    limit: 4
+  reference_sql: |
+    WITH mutasi AS (
+      SELECT i.issue_date AS tanggal, i.customer_id, l.qty * l.unit_price - l.discount AS nilai
+      FROM public.invoices i
+      JOIN public.invoice_lines l ON l.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, i.customer_id, -(l.qty * l.unit_price)
+      FROM public.credit_notes n
+      JOIN public.invoices i ON i.id = n.invoice_id
+      JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT c.name AS pelanggan, sum(nilai) AS neto
+    FROM mutasi m
+    JOIN public.customers c ON c.id = m.customer_id
+    WHERE tanggal >= DATE '2025-05-01' AND tanggal < DATE '2025-07-01'
+    GROUP BY c.name ORDER BY 2 DESC, 1 LIMIT 4
+
+- id: peringkat-tanpa-waktu
+  tenant: distributor
+  category: ambiguous
+  question: Siapa dua pelanggan terbesar berdasarkan nilai penjualan bruto? Tampilkan nilai menurun, lalu nama secara alfabetis
+    jika seri.
+  clarification: Pakai transaksi April 2026.
+  expect: ask
+  ordered: true
+  check:
+    metric: bruto
+    start: 2026-04-01
+    end: 2026-05-01
+    group: customer
+    limit: 2
+  reference_sql: |
+    SELECT c.name AS pelanggan, sum(l.qty * l.unit_price) AS bruto
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    JOIN public.customers c ON c.id = i.customer_id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2026-04-01' AND i.issue_date < DATE '2026-05-01'
+    GROUP BY c.name ORDER BY 2 DESC, 1 LIMIT 2
+
+- id: peringkat-tanpa-ukuran
+  tenant: kafe
+  category: ambiguous
+  question: Saya perlu dua produk teratas pada September 2025, tapi belum memilih antara unit terjual dan nilai neto. Sertakan
+    angkanya, urutkan nama bila seri.
+  clarification: Gunakan nilai penjualan neto.
+  expect: ask
+  ordered: true
+  check:
+    metric: neto
+    start: 2025-09-01
+    end: 2025-10-01
+    group: product
+    limit: 2
+  reference_sql: |
+    WITH mutasi AS (
+      SELECT i.issue_date AS tanggal, l.product_id, l.qty * l.unit_price - l.discount AS nilai
+      FROM public.invoices i
+      JOIN public.invoice_lines l ON l.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, l.product_id, -(l.qty * l.unit_price)
+      FROM public.credit_notes n
+      JOIN public.invoices i ON i.id = n.invoice_id
+      JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT p.name AS produk, sum(nilai) AS neto
+    FROM mutasi m
+    JOIN public.products p ON p.id = m.product_id
+    WHERE tanggal >= DATE '2025-09-01' AND tanggal < DATE '2025-10-01'
+    GROUP BY p.name ORDER BY 2 DESC, 1 LIMIT 2
