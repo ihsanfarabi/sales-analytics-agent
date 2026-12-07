@@ -76,21 +76,29 @@ class OpenRouterModel:
         )
         response.raise_for_status()
         data = response.json()
-        try:
-            choice = data["choices"][0]
-            message = choice["message"]
-            content = message["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ValueError("Respons OpenRouter tidak memuat keluaran model.") from exc
-        if choice.get("finish_reason") != "stop" or message.get("refusal") or not isinstance(content, str):
-            raise ValueError("OpenRouter tidak mengembalikan keluaran terstruktur yang lengkap.")
         billed = data.get("usage") or {}
         usage = {
             "input_tokens": billed.get("prompt_tokens") or 0,
             "output_tokens": billed.get("completion_tokens") or 0,
             "cost": billed.get("cost") or 0.0,
         }
-
+        choices = data.get("choices")
+        if data.get("error") or not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ValueError("Respons OpenRouter tidak memuat pilihan model.")
+        choice = choices[0]
+        finish = choice.get("finish_reason")
+        message = choice.get("message")
+        if (
+            choice.get("error")
+            or finish not in ("stop", "length")
+            or (isinstance(message, dict) and message.get("refusal"))
+        ):
+            raise ValueError("OpenRouter tidak memberi jawaban yang dapat dipakai.")
+        content = message.get("content") if isinstance(message, dict) else None
+        if finish == "length" or not isinstance(content, str):
+            if schema is Plan:
+                raise InvalidPlan(usage)
+            raise ValueError("OpenRouter tidak mengembalikan keluaran terstruktur yang lengkap.")
         try:
             result = schema.model_validate_json(content)
         except ValidationError:

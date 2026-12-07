@@ -199,8 +199,10 @@ def test_period_in_question_does_not_authorize_unscoped_ranking_sql(load_demo):
     assert reply.action == "cannot_answer" and stages == ["plan"] * 3
 
 
-@pytest.mark.parametrize("recover", [True, False])
-def test_invalid_plan_retries_before_sql_and_counts_paid_calls(load_demo, recover):
+@pytest.mark.parametrize(
+    ("recover", "invalid_response"), [(True, "schema"), (False, "schema"), (True, "length"), (True, "missing")]
+)
+def test_invalid_plan_retries_before_sql_and_counts_paid_calls(load_demo, recover, invalid_response):
     import json
 
     import httpx
@@ -213,12 +215,14 @@ def test_invalid_plan_retries_before_sql_and_counts_paid_calls(load_demo, recove
 
     def respond(request):
         requests.append(json.loads(request.content))
+        choice = {"finish_reason": "stop", "message": {"content": json.dumps(payloads[len(requests) - 1])}}
+        if len(requests) == 1 and invalid_response == "length":
+            choice = {"finish_reason": "length", "message": {"content": '{"action": "query"'}}
+        if len(requests) == 1 and invalid_response == "missing":
+            choice = {"finish_reason": "stop", "message": {}}
         return httpx.Response(
             200,
-            json={
-                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payloads[len(requests) - 1])}}],
-                "usage": {"prompt_tokens": 11, "completion_tokens": 4, "cost": 0.001},
-            },
+            json={"choices": [choice], "usage": {"prompt_tokens": 11, "completion_tokens": 4, "cost": 0.001}},
         )
 
     stages = []
@@ -251,3 +255,22 @@ def test_cross_year_trend_binds_each_month_to_its_own_row(load_demo):
     assert len(reply.sentences) == 2
     assert "Desember 2025" in reply.sentences[0] and "1.234,50" in reply.sentences[0]
     assert "Januari 2026" in reply.sentences[1] and "-20,75" in reply.sentences[1]
+
+
+@pytest.mark.parametrize("finish, refusal", [("content_filter", None), ("stop", "Permintaan ditolak")])
+def test_provider_refusal_is_not_retried(db, finish, refusal):
+    import httpx
+
+    from sales_agent.model import OpenRouterModel
+
+    calls = []
+
+    def refuse(request):
+        calls.append(request)
+        choice = {"finish_reason": finish, "message": {"content": None, "refusal": refusal}}
+        return httpx.Response(200, json={"choices": [choice]})
+
+    with httpx.Client(transport=httpx.MockTransport(refuse)) as http:
+        with pytest.raises(ValueError, match="OpenRouter"):
+            ask(OpenRouterModel("test", http=http), "kafe", QUESTION, today=TODAY, log=lambda *_: None)
+    assert len(calls) == 1
