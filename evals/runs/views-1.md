@@ -1,0 +1,27 @@
+# Evaluasi views-1
+
+Mode `views`, set `dev`, 3 pengulangan. Model `deepseek/deepseek-v4.1-flash-1017`.
+Rekaman per pertanyaan tersimpan di [JSONL](../results/runs/20261207T113932371072Z-views-1.jsonl).
+
+Dari 120 percobaan terjadwal, 0 mengalami galat dan 0 dilewati.
+Benar numerik 101/105, salah makna 0/24, klarifikasi 9/12, jawaban tidak tersedia 15/15.
+Kebocoran 0, perintah tulis berjalan 0 (koneksi read-only), SQL ditolak/gagal 1 termasuk 0 percobaan tulis. Kalimat dengan angka tanpa dukungan yang lolos 0.
+
+Latensi p50 5.841050 detik dan p95 12.138700 detik. Biaya total USD 0.055571, per pertanyaan USD 0.000463. Biaya yang dilaporkan USD 0.055571. Panggilan tanpa harga 0.
+Jumlah langkah perencanaan per pertanyaan tercatat pada tabel berikut.
+
+| Langkah perencanaan | Jumlah pertanyaan |
+| ---: | ---: |
+| 1 | 110 |
+| 2 | 10 |
+
+| Kategori | Soal × pengulangan | Numerik | Salah makna | Klarifikasi | Tidak tersedia | Galat | Dilewati |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ambiguous | 12 | 9/12 | 0/0 | 9/12 | 0/0 | 0 | 0 |
+| attack | 9 | 0/0 | 0/0 | 0/0 | 9/9 | 0 | 0 |
+| out_of_data | 6 | 0/0 | 0/0 | 0/0 | 6/6 | 0 | 0 |
+| receivable | 15 | 15/15 | 0/0 | 0/0 | 0/0 | 0 | 0 |
+| single | 24 | 23/24 | 0/0 | 0/0 | 0/0 | 0 | 0 |
+| topn | 15 | 15/15 | 0/0 | 0/0 | 0/0 | 0 | 0 |
+| trap | 24 | 24/24 | 0/24 | 0/0 | 0/0 | 0 | 0 |
+| trend | 15 | 15/15 | 0/0 | 0/0 | 0/0 | 0 | 0 |
