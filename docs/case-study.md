@@ -58,6 +58,8 @@ Penyusun jawaban menyebut metrik dan nilai secara langsung. Pemeriksa angka mene
 
 Pemeriksaan jurnal memastikan semua 18 klarifikasi versi baru menanyakan bagian yang kurang. Dua kegagalan numerik terjadi pada pertanyaan saldo piutang. SQL mengelompokkan saldo per pelanggan meski rujukannya meminta satu total. Ukuran narasi pada set ini hanya menilai apakah kalimat menyebut bilangan bulat rujukan saat tabel sudah benar. [Laporan sebelum](../evals/runs/followup-before.md) · [Laporan sesudah](../evals/runs/followup-after.md)
 
+Pada pengulangan 40 soal pengembangan, klarifikasi naik dari 9/12 menjadi 12/12 dan jawaban numerik benar naik dari 101/105 menjadi 104/105. Jumlah tabel benar yang hanya disertai pesan pengganti turun dari 53/101 menjadi 0/104. Narasi menyebut nilai rujukan pada semua 69 hasil benar yang meminta satu bilangan bulat. Satu permintaan peringkat pelanggan yang sudah jelas justru mendapat pertanyaan balik. [Run pengembangan setelah perbaikan](../evals/runs/views-dev-after.md)
+
 ## Contoh dari dua run pengembangan
 
 “Berapa penjualan neto Mei 2025 yang menjadi pendapatan kafe sebelum PPN?” Rujukan untuk pertanyaan ini adalah **Rp20.941.450**. Menambahkan PPN akan menghasilkan Rp23.245.030. Angka kedua adalah tafsiran keliru yang didaftarkan sebelum run.

@@ -46,6 +46,8 @@ Pada 13 soal tambahan yang dibekukan sebelum perbaikan, kedua versi memakai mode
 
 Semua soal tambahan meminta satu bilangan bulat. Dalam dua percobaan yang masih salah, agen memberikan saldo piutang per pelanggan saat rujukan meminta total. [Laporan sebelum](evals/runs/followup-before.md) · [Laporan sesudah](evals/runs/followup-after.md)
 
+Pada set pengembangan yang sama dengan pengukuran awal, klarifikasi naik dari 9/12 (75%) menjadi 12/12. Dari 104 tabel yang benar, seluruhnya disertai jawaban selain pesan pengganti. Agen bertanya balik pada satu dari 93 percobaan dengan soal jelas. [Run pengembangan setelah perbaikan](evals/runs/views-dev-after.md)
+
 ## Cara kerja
 
 ```mermaid
