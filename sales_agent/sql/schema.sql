@@ -68,6 +68,7 @@ DO $$
 DECLARE
     tbl text;
     slug text;
+    managed_roles text[] := ARRAY['app_writer'];
     role_name text;
     base_tables text[] := ARRAY['customers', 'products', 'invoices', 'invoice_lines',
                                 'credit_notes', 'credit_note_lines', 'payments'];
@@ -86,11 +87,7 @@ BEGIN
                 EXECUTE format('CREATE ROLE %I LOGIN NOINHERIT PASSWORD %L', role_name,
                                current_setting('sales.setup_tenant_password'));
             END IF;
-            IF EXISTS (SELECT FROM pg_roles WHERE rolname = role_name AND
-                       (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit))
-               OR EXISTS (SELECT FROM pg_auth_members WHERE member = role_name::regrole) THEN
-                RAISE EXCEPTION 'Unsafe tenant role: %', role_name;
-            END IF;
+            managed_roles := array_append(managed_roles, role_name);
             EXECUTE format('ALTER ROLE %I SET default_transaction_read_only = on', role_name);
             EXECUTE format('GRANT SELECT ON public.tenants TO %I', role_name);
         END LOOP;
@@ -101,6 +98,15 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_writer') THEN
         EXECUTE format('CREATE ROLE app_writer LOGIN NOINHERIT PASSWORD %L',
                        current_setting('sales.setup_app_password'));
+    END IF;
+    SELECT rolname INTO role_name
+    FROM pg_roles r
+    WHERE r.rolname = ANY(managed_roles) AND (
+        NOT r.rolcanlogin OR r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb
+        OR r.rolreplication OR r.rolinherit OR EXISTS (SELECT FROM pg_auth_members WHERE member = r.oid)
+    ) LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'Unsafe login role: %', role_name;
     END IF;
 END $$;
 GRANT USAGE ON SCHEMA app TO app_writer;

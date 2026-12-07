@@ -82,3 +82,14 @@ def test_setup_preserves_existing_rows(two_tenants, db):
     setup(db)
     with tenant_conn("distributor", "raw") as conn:
         assert conn.execute("SELECT tenant_id FROM invoices").fetchall() == [(2,)]
+
+
+@pytest.mark.parametrize("role", ["t_kafe", "app_writer"])
+def test_schema_rejects_existing_non_login_role(db, role):
+    from sales_agent.db import SQL_DIR
+
+    with psycopg.connect(db) as admin, admin.transaction(force_rollback=True):
+        admin.execute(sql.SQL("ALTER ROLE {} NOLOGIN").format(sql.Identifier(role)))
+        with pytest.raises(errors.RaiseException, match="Unsafe"):
+            with admin.transaction():
+                admin.execute((SQL_DIR / "schema.sql").read_text())
