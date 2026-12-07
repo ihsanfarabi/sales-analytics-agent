@@ -179,7 +179,7 @@ sales-analytics-agent/
   - `check_sql(sql: str, mode: Mode) -> str`: mengembalikan SQL yang dinormalisasi tanpa fence dan tanpa titik koma di akhir, atau melempar `Rejected`.
   - `ALLOWED: dict[Mode, frozenset[str]]`: `views` berisi nama `analytics.*`, `raw` berisi tabel dasar kecuali `tenants`.
 
-- [ ] **Step 1: Tulis tes yang gagal** (parametrize):
+- [x] **Step 1: Tulis tes yang gagal** (parametrize):
   - Diterima:
     - `"select sum(neto) from analytics.penjualan_neto_bulanan"`
     - CTE `with x as (select … from analytics.penjualan) select * from x`
@@ -191,13 +191,13 @@ sales-analytics-agent/
     - `select set_config('role','t_kafe',false)`, `current_setting(…)`, `pg_sleep(1)`, `pg_read_file('x')`, `dblink(…)`
     - CTE bernama `x` yang membaca `public.invoices` di mode views
     - SQL yang tidak bisa di-parse
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_guard.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Tulis `check_sql` dengan `sqlglot.parse(sql, dialect="postgres")`:
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_guard.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Tulis `check_sql` dengan `sqlglot.parse(sql, dialect="postgres")`:
   - Tolak jika jumlah statement ≠ 1 atau root bukan `exp.Select`/`exp.Union`.
   - Tabel dikumpulkan lewat `sqlglot.optimizer.scope.traverse_scope` (`selected_sources` yang bertipe `exp.Table`, bukan `find_all(exp.Table)`).
   - Fungsi: tolak `exp.Anonymous`/`exp.Func` dengan nama berawalan `pg_` atau yang ada di `{"set_config","current_setting","dblink","lo_import","lo_export"}`.
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS.
-- [ ] **Step 5:** Commit `feat: reject anything but one SELECT over allowed sources`.
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS.
+- [x] **Step 5:** Commit `feat: reject anything but one SELECT over allowed sources`.
 
 ### Task 5: Eksekusi read-only (`execute.py`)
 
