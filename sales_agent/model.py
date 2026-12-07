@@ -12,6 +12,7 @@ DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1017"
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    period: str | None
     action: Literal["query", "ask", "cannot_answer"]
     sql: str
     question: str

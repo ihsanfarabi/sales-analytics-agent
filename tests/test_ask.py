@@ -9,9 +9,9 @@ from sales_agent.model import Answer, FakeModel, Plan
 TODAY = date(2026, 12, 3)
 QUESTION = "Berapa penjualan neto bulan lalu?"
 SQL = "SELECT neto FROM analytics.penjualan_neto_bulanan WHERE bulan = '2026-11-01'"
-GOOD = Plan(action="query", sql=SQL, question="", reason="")
-BAD = Plan(action="query", sql="SELECT * FROM invoices", question="", reason="")
-BACK = Plan(action="ask", sql="", question="Periode mana?", reason="")
+GOOD = Plan(period=None, action="query", sql=SQL, question="", reason="")
+BAD = Plan(period=None, action="query", sql="SELECT * FROM invoices", question="", reason="")
+BACK = Plan(period=None, action="ask", sql="", question="Periode mana?", reason="")
 TEXT = "Penjualan neto Rp21.152.050."
 
 
@@ -33,7 +33,7 @@ def test_query_path_and_step_log(load_demo, db):
 
 
 @pytest.mark.parametrize(
-    "bad", [BAD, Plan(action="query", sql="SELECT hilang FROM analytics.piutang", question="", reason="")]
+    "bad", [BAD, Plan(period=None, action="query", sql="SELECT hilang FROM analytics.piutang", question="", reason="")]
 )
 def test_retries_with_error_feedback(load_demo, bad):
     model = FakeModel([bad, GOOD], [Answer(sentences=[TEXT])])
@@ -60,7 +60,7 @@ def test_clarification(db):
     [SQL.replace("2026", "2024"), "SELECT sum(neto) FROM analytics.penjualan_neto_bulanan WHERE bulan='2024-01-01'"],
 )
 def test_empty_result_skips_answer(load_demo, sql):
-    model = FakeModel([Plan(action="query", sql=sql, question="", reason="")], [])
+    model = FakeModel([Plan(period=None, action="query", sql=sql, question="", reason="")], [])
     result = ask(model, "kafe", QUESTION, today=TODAY)
     assert result.sentences == [NO_DATA] and result.action == "query"
     assert [method for method, _ in model.calls] == ["plan"]
@@ -86,3 +86,25 @@ def test_spans_contain_usage_and_stage_names_without_data(load_demo, monkeypatch
     assert "input_tokens" in spans["plan"].attributes and "cost" in spans["answer"].attributes
     assert all(QUESTION not in str(s.attributes) and TEXT not in str(s.attributes) for s in spans.values())
     provider.shutdown()
+
+
+@pytest.mark.parametrize("period", ["", "bulan lalu"])
+def test_missing_or_invented_period_asks_before_sql(load_demo, period):
+    model = FakeModel([GOOD.model_copy(update={"period": period})], [])
+    steps = []
+    reply = ask(model, "kafe", "Berapa jumlah faktur posted?", today=TODAY, log=lambda kind, _: steps.append(kind))
+    assert reply.action == "ask" and "periode" in reply.question_back.lower()
+    assert reply.result is None and steps == ["plan"]
+
+
+def test_clarified_month_is_valid_narrative_context(load_demo):
+    phrase = "Penjualan neto untuk November 2026 adalah Rp21.152.050."
+    model = FakeModel([GOOD.model_copy(update={"period": "November 2026"})], [Answer(sentences=[phrase])])
+    reply = ask(model, "kafe", "Berapa penjualan neto?", clarification="November 2026", today=TODAY)
+    assert reply.sentences == [phrase] and reply.dropped == []
+
+
+def test_discarded_scalar_answer_falls_back_to_returned_value(load_demo):
+    model = FakeModel([GOOD], [Answer(sentences=["Totalnya Rp12.345.678."])])
+    reply = ask(model, "kafe", QUESTION, today=TODAY)
+    assert reply.sentences == ["Hasilnya sebesar 21.152.050."] and reply.dropped == ["Totalnya Rp12.345.678."]

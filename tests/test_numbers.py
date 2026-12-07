@@ -119,3 +119,17 @@ def test_text_that_only_formats_a_number_does_not_supply_a_numeric_claim():
     assert not supported("Ada 09 faktur.", result)
     assert not supported("Totalnya Rp100.000.", result)
     assert not supported("Sekitar 1 juta.", result)
+
+
+def test_month_of_report_can_qualify_a_returned_value():
+    result = QueryResult(["ppn"], [(2386984,)], False)
+    question = "Berapa PPN keluaran untuk Juni 2026?"
+    assert supported("PPN keluaran untuk Juni 2026 adalah Rp2.386.984.", result, question)
+    assert not supported("PPN keluaran untuk Juni 2026 adalah Rp2.386.985.", result, question)
+    assert not supported("PPN keluaran untuk Juli 2026 adalah Rp2.386.984.", result, question)
+    assert not supported("Faktur jatuh tempo pada 2 Juni 2026.", result, question)
+    assert not supported("Faktur jatuh tempo pada Juni 2026.", result, question)
+    assert not supported("PPN keluaran untuk Juni 2026 adalah Rp2026.", result, question)
+    assert not supported(
+        "PPN keluaran untuk Juni 2026 adalah Rp2.386.984.", result, "Bandingkan Juni 2026 dan Juli 2026."
+    )

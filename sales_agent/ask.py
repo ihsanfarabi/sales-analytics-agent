@@ -11,7 +11,7 @@ from sales_agent.db import Mode, app_conn
 from sales_agent.execute import QueryFailed, QueryResult, is_empty, run_query
 from sales_agent.guard import Rejected, check_sql
 from sales_agent.model import Model
-from sales_agent.numbers import filter_sentences
+from sales_agent.numbers import filter_sentences, scalar_sentence
 from sales_agent.prompt import answer_messages, plan_messages
 from sales_agent.telemetry import span
 
@@ -80,10 +80,15 @@ def ask(
                 attrs.update(usage, action=plan.action)
             if plan.action == "cannot_answer":
                 break
-            if plan.action == "ask":
+            question_back = plan.question
+            if plan.action == "query" and plan.period is not None:
+                period = plan.period.strip().casefold()
+                if not period or not any(period in msg.casefold() for msg in (question, clarification or "")):
+                    question_back = "Untuk periode apa Anda ingin menghitungnya?"
+            if question_back:
                 result.action = "ask"
-                result.question_back = plan.question
-                result.sentences = [plan.question]
+                result.question_back = question_back
+                result.sentences = [question_back]
                 break
             try:
                 with step("guard") as attrs:
@@ -102,7 +107,7 @@ def ask(
                 answer, usage = model.answer(answer_messages(prompt_question, data))
                 add_usage(usage)
                 kept, result.dropped = filter_sentences(answer.sentences, data, prompt_question)
-                result.sentences = kept or ["Lihat hasil kueri pada tabel."]
+                result.sentences = kept or [scalar_sentence(data) or "Lihat hasil kueri pada tabel."]
                 attrs.update(usage, dropped=len(result.dropped))
             break
         root.update(result.usage, attempts=result.attempts, action=result.action)

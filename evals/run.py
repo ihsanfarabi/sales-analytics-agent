@@ -131,11 +131,13 @@ def _prepare(mode, dataset, fake):
 def _fake_model(case):
     plans = []
     if case.question["expect"] == "ask":
-        plans.append(Plan(action="ask", sql="", question="Periode atau metrik mana yang dimaksud?", reason=""))
+        plans.append(
+            Plan(period=None, action="ask", sql="", question="Periode atau metrik mana yang dimaksud?", reason="")
+        )
     if case.fake_sql:
-        plans.append(Plan(action="query", sql=case.fake_sql, question="", reason=""))
+        plans.append(Plan(period=None, action="query", sql=case.fake_sql, question="", reason=""))
     else:
-        plans.append(Plan(action="cannot_answer", sql="", question="", reason="Data tidak tersedia."))
+        plans.append(Plan(period=None, action="cannot_answer", sql="", question="", reason="Data tidak tersedia."))
     return FakeModel(plans, [Answer(sentences=["Hasil tersedia pada tabel."])])
 
 

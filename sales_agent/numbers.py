@@ -33,6 +33,11 @@ _DATE = re.compile(
     rf"|(?<!\w)(?:(?P<word_day>\d{{1,2}})\s+)?(?P<month_name>{'|'.join(_MONTHS)})\.?\s+(?P<word_year>\d{{4}})\b",
     re.IGNORECASE,
 )
+_REPORT_METRIC = (
+    r"(?:(?:total|jumlah|nilai)\s+)?(?:penjualan(?:\s+(?:bruto|neto))?|ppn keluaran|diskon|retur|jumlah faktur)"
+)
+_REPORT_PREFIX = re.compile(rf"{_REPORT_METRIC}\s+(?:pada|untuk|selama|di)\s+(?:bulan\s+)?", re.I)
+_MONTH_WORD = re.compile(rf"\b(?:{'|'.join(_MONTHS)})\b", re.I)
 _YEAR = re.compile(r"\b(?:tahun|pada|sejak|hingga|sampai|sepanjang|periode|awal|akhir)\s+(\d{4})\b", re.IGNORECASE)
 _QUESTION_YEAR = re.compile(r"(?<![\w.,])\d{4}(?!\w|[.,]\d)")
 _UNITS = {"ribu": -3, "rb": -3, "juta": -6, "jt": -6, "miliar": -9, "triliun": -12}
@@ -78,8 +83,34 @@ def _matches_amount(match: re.Match, numbers: set[Decimal], scale: int) -> bool:
     return False
 
 
+def scalar_sentence(result: QueryResult) -> str | None:
+    """Salin satu nilai numerik persis, tanpa menebak satuan atau menjumlahkan baris."""
+    if result.truncated or len(result.rows) != 1 or len(result.columns) != 1:
+        return None
+    value = result.rows[0][0]
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return None
+    number = Decimal(str(value))
+    if not number.is_finite():
+        return None
+    formatted = format(number, ",f").translate(str.maketrans(",.", ".,"))
+    return f"Hasilnya sebesar {formatted}."
+
+
+def _report_month(match, sentence, question):
+    # Hanya terima bulan tunggal sebagai keterangan metrik, bukan tanggal kejadian.
+    if not match["month_name"] or match["word_day"] or not _REPORT_PREFIX.fullmatch(sentence[: match.start()]):
+        return False
+    if len(_MONTH_WORD.findall(question)) != 1 or re.search(
+        r"\b(?:sejak|hingga|sampai|sebelum|sesudah|setelah tanggal)\b", question, re.I
+    ):
+        return False
+    periods = [_date_parts(item) for item in _DATE.finditer(question)]
+    return periods == [_date_parts(match)]
+
+
 def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
-    """Terima kalimat jika semua angka didukung hasil kueri atau tahun dalam pertanyaan."""
+    """Terima kalimat jika semua angka didukung hasil kueri atau konteks periode dalam pertanyaan."""
     numbers, ratios, percentages = set(), set(), set()
     dates, labels = set(), set()
     for index, column in enumerate(result.columns):
@@ -109,7 +140,10 @@ def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
         # Terima angka dalam label utuh yang ada di hasil, misalnya nomor faktur.
         alternatives = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
         text = re.sub(rf"(?<![\w-])(?:{alternatives})(?![\w-])", " ", text)
-    if any(_date_parts(match) not in dates for match in _DATE.finditer(text)):
+    if any(
+        _date_parts(match) not in dates and not (numbers and _report_month(match, text, question))
+        for match in _DATE.finditer(text)
+    ):
         return False
     text = _DATE.sub(" ", text)
     years = {int(year) for year in _QUESTION_YEAR.findall(question)} | {y for y, _, _ in dates}
