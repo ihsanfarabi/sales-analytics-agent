@@ -1,0 +1,119 @@
+- id: tutup-buku-pajak
+  tenant: distributor
+  category: trend
+  question: Berapa PPN keluaran untuk setiap bulan dari November 2025 hingga Februari 2026 setelah memperhitungkan nota retur?
+    Mulai dari bulan terawal.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: ppn
+    start: 2025-11-01
+    end: 2026-03-01
+    group: month
+  reference_sql: |
+    WITH pajak AS (
+      SELECT i.issue_date AS tanggal, i.ppn_amount AS nilai
+      FROM public.invoices i
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, -n.ppn_amount
+      FROM public.credit_notes n JOIN public.invoices i ON i.id = n.invoice_id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT date_trunc('month', tanggal)::date AS bulan, sum(nilai) AS ppn
+    FROM pajak
+    WHERE tanggal >= DATE '2025-11-01' AND tanggal < DATE '2026-03-01'
+    GROUP BY 1 ORDER BY 1
+
+- id: volume-faktur-pergantian-tahun
+  tenant: bangunan
+  category: trend
+  question: Saya perlu jumlah faktur posted per bulan untuk Desember 2025 dan Januari 2026. Urutkan secara kronologis.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: faktur
+    start: 2025-12-01
+    end: 2026-02-01
+    group: month
+  reference_sql: |
+    SELECT date_trunc('month', i.issue_date)::date AS bulan, count(*) AS faktur
+    FROM public.invoices i
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-12-01' AND i.issue_date < DATE '2026-02-01'
+    GROUP BY 1 ORDER BY 1
+
+- id: rekonsiliasi-nota
+  tenant: kafe
+  category: trend
+  question: Tolong urutkan nilai barang sebelum PPN pada nota retur per bulan dari Oktober 2025 sampai Maret 2026 menurut bulan
+    penerbitan nota.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: retur
+    start: 2025-10-01
+    end: 2026-04-01
+    group: month
+  reference_sql: |
+    SELECT date_trunc('month', n.issue_date)::date AS bulan, sum(l.qty * l.unit_price) AS retur
+    FROM public.credit_notes n
+    JOIN public.invoices i ON i.id = n.invoice_id
+    JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND n.issue_date >= DATE '2025-10-01' AND n.issue_date < DATE '2026-04-01'
+    GROUP BY 1 ORDER BY 1
+
+- id: neto-dua-oktober
+  tenant: bangunan
+  category: trend
+  question: Untuk buku penjualan, berapa neto setiap bulan mulai Oktober 2025 sampai dengan Oktober 2026? Tampilkan dari bulan
+    yang paling awal.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: neto
+    start: 2025-10-01
+    end: 2026-11-01
+    group: month
+  reference_sql: |
+    WITH mutasi AS (
+      SELECT i.issue_date AS tanggal, l.qty * l.unit_price - l.discount AS nilai
+      FROM public.invoices i
+      JOIN public.invoice_lines l ON l.invoice_id = i.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      UNION ALL
+      SELECT n.issue_date, -(l.qty * l.unit_price)
+      FROM public.credit_notes n
+      JOIN public.invoices i ON i.id = n.invoice_id
+      JOIN public.credit_note_lines l ON l.credit_note_id = n.id
+      WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+    )
+    SELECT date_trunc('month', tanggal)::date AS bulan, sum(nilai) AS neto
+    FROM mutasi m
+    WHERE tanggal >= DATE '2025-10-01' AND tanggal < DATE '2026-11-01'
+    GROUP BY 1 ORDER BY 1
+
+- id: bruto-akhir-awal
+  tenant: kafe
+  category: trend
+  question: Tampilkan bruto setiap bulan selama Desember 2025 sampai April 2026, dimulai dari Desember.
+  clarification: null
+  expect: query
+  ordered: true
+  check:
+    metric: bruto
+    start: 2025-12-01
+    end: 2026-05-01
+    group: month
+  reference_sql: |
+    SELECT date_trunc('month', i.issue_date)::date AS bulan, sum(l.qty * l.unit_price) AS bruto
+    FROM public.invoices i
+    JOIN public.invoice_lines l ON l.invoice_id = i.id
+    WHERE i.tenant_id = %(tenant_id)s AND i.status = 'posted'
+      AND i.issue_date >= DATE '2025-12-01' AND i.issue_date < DATE '2026-05-01'
+    GROUP BY 1 ORDER BY 1
