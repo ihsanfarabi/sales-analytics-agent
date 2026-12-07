@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analitik penjualan</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #24362e;
+      --muted: #56665b;
+      --green: #215f43;
+      --line: #ced6ca;
+      --paper: #fffefa;
+      font-family: "DM Sans", system-ui, sans-serif;
+      color: var(--ink);
+      background: #f4f5ed;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 960px; margin: 0 auto; padding: clamp(28px, 7vw, 88px) 20px 64px; }
+    header { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding-bottom: 28px; }
+    h1, h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 500; letter-spacing: -.04em; margin: 0; }
+    h1 { font-size: clamp(2.6rem, 6vw, 4.5rem); line-height: 1.05; }
+    h2 { font-size: 2rem; }
+    p { line-height: 1.55; }
+    header p { margin: 12px 0 0; color: var(--muted); }
+    form { padding: clamp(20px, 4vw, 36px); border: 1px solid var(--line); background: var(--paper); border-radius: 12px; }
+    label { display: block; font-weight: 650; margin-bottom: 8px; }
+    input, textarea, button { font: inherit; }
+    input, textarea { color: var(--ink); background: white; border: 1px solid #98a89a; border-radius: 5px; }
+    input { padding: 10px 12px; width: 100%; }
+    textarea { padding: 14px; width: 100%; display: block; resize: vertical; min-height: 90px; }
+    :focus-visible { outline: 3px solid #528963; outline-offset: 3px; }
+    .access { width: min(100%, 230px); flex-shrink: 0; }
+    .access label { font-size: .88rem; }
+    .controls { display: flex; align-items: center; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+    button { padding: 11px 18px; border: 1px solid var(--green); border-radius: 5px; cursor: pointer; }
+    button[type=submit] { background: var(--green); color: white; font-weight: 600; }
+    button[type=submit]:hover { background: #154a32; }
+    button[type=button] { color: var(--green); background: transparent; }
+    button:disabled { opacity: .65; cursor: wait; }
+    #prompt { padding-left: 14px; border-left: 3px solid var(--green); }
+    #status { color: var(--muted); margin: 12px 0 0; }
+    #status:empty { display: none; }
+    #answer { margin-top: 28px; border-top: 2px solid var(--green); padding-top: 22px; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+    th { background: #e6ece1; }
+    details { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+    summary { width: fit-content; cursor: pointer; font-weight: 600; color: var(--green); }
+    pre { padding: 14px; overflow-x: auto; background: #e6ece1; font-size: .9rem; }
+    @media (max-width: 650px) {
+      header { align-items: stretch; flex-direction: column; }
+      .access { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Analitik penjualan</h1>
+        <p>Tanyakan penjualan, retur, atau piutang usaha Anda.</p>
+      </div>
+      <div class="access">
+        <label for="token">Token akses</label>
+        <input id="token" form="ask-form" type="password" placeholder="Masukkan token usaha" autocomplete="off" required>
+      </div>
+    </header>
+
+    <form id="ask-form">
+      <p id="prompt" hidden></p>
+      <label id="question-label" for="question">Pertanyaan Anda</label>
+      <textarea id="question" maxlength="500" placeholder="Berapa penjualan neto bulan lalu?" required></textarea>
+      <div class="controls">
+        <button id="submit" type="submit">Kirim pertanyaan</button>
+        <button id="cancel" type="button" hidden>Pertanyaan baru</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+
+    <section id="answer" aria-labelledby="answer-heading" hidden>
+      <h2 id="answer-heading" tabindex="-1">Jawaban</h2>
+      <div id="sentences"></div>
+      <div class="table-wrap"><table id="table" aria-label="Hasil kueri" hidden></table></div>
+      <p id="limit" hidden>Hasil dibatasi hingga 1.000 baris.</p>
+      <details id="details" hidden><summary>Lihat SQL</summary><pre><code id="sql"></code></pre></details>
+    </section>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const token = byId('token');
+    const question = byId('question');
+    const submit = byId('submit');
+    let original = null;
+    token.value = sessionStorage.getItem('sales-token') || '';
+
+    function setFollowUp(originalQuestion, prompt = '') {
+      original = originalQuestion;
+      byId('prompt').hidden = original === null;
+      byId('prompt').textContent = prompt;
+      byId('cancel').hidden = original === null;
+      byId('question-label').textContent = original === null ? 'Pertanyaan Anda' : 'Klarifikasi Anda';
+      question.placeholder = original === null ? 'Berapa penjualan neto bulan lalu?' : 'Masukkan klarifikasi';
+      submit.textContent = original === null ? 'Kirim pertanyaan' : 'Kirim klarifikasi';
+    }
+
+    function cell(tag, value) {
+      const element = document.createElement(tag);
+      element.textContent = value === null ? '—' : String(value);
+      return element;
+    }
+
+    function showResult(data) {
+      const table = byId('table');
+      byId('sentences').replaceChildren(...data.sentences.map(text => cell('p', text)));
+      table.replaceChildren();
+      table.hidden = data.columns.length === 0;
+      if (data.columns.length) {
+        const row = table.createTHead().insertRow();
+        row.append(...data.columns.map(name => cell('th', name)));
+        const body = table.createTBody();
+        for (const values of data.rows) body.insertRow().append(...values.map(v => cell('td', v)));
+      }
+      byId('limit').hidden = !data.truncated;
+      byId('sql').textContent = data.sql || '';
+      byId('details').hidden = !data.sql;
+      byId('details').open = false;
+      byId('answer').hidden = false;
+      byId('answer-heading').focus();
+    }
+
+    token.addEventListener('input', () => {
+      sessionStorage.removeItem('sales-token');
+      setFollowUp(null);
+      byId('status').textContent = '';
+      byId('answer').hidden = true;
+    });
+    byId('cancel').addEventListener('click', () => {
+      setFollowUp(null);
+      byId('status').textContent = '';
+      question.value = '';
+      question.focus();
+    });
+    byId('ask-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const current = question.value.trim();
+      const secret = token.value.trim();
+      if (!current || !secret) {
+        byId('status').textContent = 'Isi token akses dan pertanyaan Anda.';
+        return;
+      }
+      sessionStorage.setItem('sales-token', secret);
+      const body = {question: current};
+      if (original !== null) Object.assign(body, {original_question: original, clarification: current});
+      byId('status').textContent = 'Memproses pertanyaan…';
+      byId('answer').hidden = true;
+      const controls = [token, question, submit, byId('cancel')];
+      controls.forEach(control => { control.disabled = true; });
+      let focusAfter = null;
+      try {
+        const response = await fetch('/api/ask', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + secret},
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) {
+          if (response.status === 401) {
+            sessionStorage.removeItem('sales-token');
+            focusAfter = token;
+          }
+          const error = await response.json();
+          byId('status').textContent = typeof error.detail === 'string' ? error.detail : 'Periksa kembali isian Anda.';
+          return;
+        }
+        const data = await response.json();
+        byId('status').textContent = '';
+        if (data.action === 'ask') {
+          setFollowUp(original || current, data.question_back);
+          question.value = '';
+          focusAfter = question;
+        } else {
+          question.value = original || current;
+          setFollowUp(null);
+          showResult(data);
+        }
+      } catch {
+        byId('status').textContent = 'Layanan tidak dapat dihubungi. Coba lagi.';
+      } finally {
+        controls.forEach(control => { control.disabled = false; });
+        if (focusAfter) focusAfter.focus();
+      }
+    });
+  </script>
+</body>
+</html>

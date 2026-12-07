@@ -1,0 +1,6 @@
+*
+!pyproject.toml
+!uv.lock
+!sales_agent/
+!sales_agent/**
+**/__pycache__/

@@ -13,5 +13,38 @@ services:
       timeout: 3s
       retries: 30
 
+  init:
+    build: .
+    command: ["python", "-m", "sales_agent.seed"]
+    environment:
+      DATABASE_URL: postgresql://postgres@db:5432/postgres
+      PGPASSWORD: postgres
+      TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD:-demo}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-demo-app}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://db:5432/postgres
+      TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD:-demo}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-demo-app}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports:
+      - "127.0.0.1:${SALES_APP_PORT:-8000}:8000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      jaeger:
+        condition: service_started
+
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:${SALES_JAEGER_PORT:-16686}:16686"
+
 volumes:
   sales_db:
