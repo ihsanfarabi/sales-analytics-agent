@@ -25,7 +25,8 @@ _MONTHS = (
 
 # Bukti periode ini hanya memicu pemeriksaan ulang saat kutipan perencana hilang.
 _EXPLICIT_PERIOD = re.compile(
-    rf"\b(?:{'|'.join(_MONTHS)})\s+\d{{4}}\b|\b\d{4}-\d{2}-\d{2}\b"
+    rf"\b(?:{'|'.join(_MONTHS)})\s+\d{{4}}\b"
+    r"|\b\d{4}-\d{2}-\d{2}\b"
     r"|\b(?:hari|bulan|minggu|tahun|semester|kuartal) (?:lalu|ini|sebelumnya)\b"
     r"|\b(?:kuartal|triwulan|semester) (?:ke[- ]?)?(?:pertama|dua|tiga|empat|[1-4]) (?:tahun )?\d{4}\b"
     r"|\b(?:tahun \d{4}|seluruh riwayat|sepanjang riwayat|semua periode)\b",

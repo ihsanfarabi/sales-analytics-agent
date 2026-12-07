@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from sales_agent.execute import QueryResult
 from sales_agent.guard import ALLOWED
 from sales_agent.model import Answer, FakeModel, OpenRouterModel, Plan
-from sales_agent.prompt import answer_messages, plan_messages, schema_text
+from sales_agent.prompt import answer_messages, has_explicit_period, plan_messages, schema_text
 
 TODAY = date(2026, 12, 3)
 METRICS = Path(__file__).parents[1] / "sales_agent" / "metrics.md"
@@ -156,3 +156,12 @@ def test_fake_model_records_calls_and_replays_exceptions():
     assert model.plan(messages) == (plan, usage)
     assert model.answer(messages) == (answer, usage)
     assert model.calls == [("plan", messages), ("plan", messages), ("answer", messages)]
+
+
+@pytest.mark.parametrize("period", ["2026-09-01", "Juli 2025", "kuartal ketiga 2026", "bulan lalu", "seluruh riwayat"])
+def test_explicit_period_can_trigger_planner_repair(period):
+    assert has_explicit_period(period)
+
+
+def test_missing_period_is_not_inferred_from_a_rank_or_invoice_number():
+    assert not has_explicit_period("Tiga pelanggan teratas dengan faktur KF-2026?")
