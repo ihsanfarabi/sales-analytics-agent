@@ -28,3 +28,15 @@ def db():
                 yield url
         finally:
             admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+
+
+@pytest.fixture(scope="module")
+def load_demo(db):
+    from sales_agent.synth import Dataset, generate, load
+
+    data = generate()
+    with psycopg.connect(db) as admin:
+        load(admin, data)
+    yield data
+    with psycopg.connect(db) as admin:
+        load(admin, Dataset())
