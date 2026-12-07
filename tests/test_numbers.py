@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from sales_agent.execute import QueryResult
-from sales_agent.numbers import filter_sentences, supported
+from sales_agent.numbers import filter_sentences, scalar_sentence, supported
 
 
 @pytest.fixture
@@ -133,3 +133,22 @@ def test_month_of_report_can_qualify_a_returned_value():
     assert not supported(
         "PPN keluaran untuk Juni 2026 adalah Rp2.386.984.", result, "Bandingkan Juni 2026 dan Juli 2026."
     )
+
+
+def test_scalar_fallback_preserves_precision_and_sign():
+    result = QueryResult(["nilai"], [(Decimal("-1234567.0450"),)], False)
+    sentence = scalar_sentence(result)
+    assert sentence == "Hasilnya sebesar -1.234.567,0450." and supported(sentence, result)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        QueryResult(["nilai"], [(1,), (2,)], False),
+        QueryResult(["nilai"], [(1,)], True),
+        QueryResult(["nilai", "unit"], [(3, 1)], False),
+        QueryResult(["label"], [("123",)], False),
+    ],
+)
+def test_scalar_fallback_requires_one_complete_numeric_cell(result):
+    assert scalar_sentence(result) is None

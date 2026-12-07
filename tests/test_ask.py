@@ -108,3 +108,18 @@ def test_discarded_scalar_answer_falls_back_to_returned_value(load_demo):
     model = FakeModel([GOOD], [Answer(sentences=["Totalnya Rp12.345.678."])])
     reply = ask(model, "kafe", QUESTION, today=TODAY)
     assert reply.sentences == ["Hasilnya sebesar 21.152.050."] and reply.dropped == ["Totalnya Rp12.345.678."]
+
+
+@pytest.mark.parametrize(
+    ("original", "period", "clarification"),
+    [
+        ("Hitung faktur posted sepanjang riwayat.", "sepanjang riwayat", None),
+        ("Hitung faktur posted.", "tahun lalu", "Untuk tahun lalu."),
+        ("Berapa saldo piutang saat ini?", None, None),
+    ],
+)
+def test_explicit_period_and_snapshot_can_proceed(load_demo, original, period, clarification):
+    plan = Plan(period=period, action="query", sql="SELECT 100 AS nilai", question="", reason="")
+    model = FakeModel([plan], [Answer(sentences=["Hasilnya 100."])])
+    reply = ask(model, "kafe", original, today=TODAY, clarification=clarification)
+    assert reply.action == "query" and reply.sentences == ["Hasilnya 100."]

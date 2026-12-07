@@ -96,3 +96,18 @@ def test_provider_price_preserves_missing_and_zero(monkeypatch, price, expected)
     result = run._evaluate(case, 1, "raw", False, "model-test", Event())
     assert result["status"] == "scored" and result["cannot_answer_ok"] == 1
     assert result["cost"] == expected and result["missing_prices"] == int(price is None)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "matches"),
+    [
+        ("Penjualan Rp12.340,00.", True),
+        ("Penjualan 12340.", True),
+        ("Penjualan 123400.", False),
+        ("Penjualan -12340.", False),
+        ("Penjualan 12340,45.", False),
+        ("Hasil tersedia di tabel.", False),
+    ],
+)
+def test_scalar_narration_score_requires_the_reference_value(sentence, matches):
+    assert run.mentions_integer([sentence], 12340) == matches
