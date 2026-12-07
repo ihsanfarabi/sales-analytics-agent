@@ -1,0 +1,109 @@
+from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal
+from uuid import uuid4
+
+from psycopg.types.json import Jsonb
+
+from sales_agent.db import Mode, app_conn
+from sales_agent.execute import QueryFailed, QueryResult, is_empty, run_query
+from sales_agent.guard import Rejected, check_sql
+from sales_agent.model import Model
+from sales_agent.numbers import filter_sentences
+from sales_agent.prompt import answer_messages, plan_messages
+from sales_agent.telemetry import span
+
+MAX_RETRIES = 2
+NO_DATA = "Tidak ada data untuk pertanyaan itu."
+CANNOT = "Maaf, pertanyaan itu belum bisa saya jawab dari data yang ada."
+
+
+@dataclass
+class AskResult:
+    action: Literal["query", "ask", "cannot_answer"] = "cannot_answer"
+    sentences: list[str] = field(default_factory=lambda: [CANNOT])
+    dropped: list[str] = field(default_factory=list)
+    sql: str | None = None
+    result: QueryResult | None = None
+    attempts: int = 0
+    question_back: str | None = None
+    usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0, "cost": 0.0})
+
+
+def ask(
+    model: Model,
+    slug: str,
+    question: str,
+    *,
+    mode: Mode = "views",
+    today: date,
+    clarification: str | None = None,
+    log: Callable[[str, dict], None] | None = None,
+) -> AskResult:
+    result = AskResult()
+    request_id = uuid4()
+    errors = []
+    prompt_question = question if clarification is None else f"{question}\nKlarifikasi: {clarification}"
+
+    @contextmanager
+    def step(kind):
+        attributes = {"attempt": result.attempts}
+        with span(kind, attributes):
+            try:
+                yield attributes
+            except Exception as error:
+                attributes["error_type"] = type(error).__name__
+                raise
+            finally:
+                if log is not None:
+                    log(kind, attributes.copy())
+                else:
+                    with app_conn() as conn:
+                        conn.execute(
+                            "INSERT INTO app.steps (request_id, kind, payload) VALUES (%s,%s,%s)",
+                            (request_id, kind, Jsonb(attributes)),
+                        )
+
+    def add_usage(usage):
+        for key in result.usage:
+            result.usage[key] += usage[key]
+
+    root = {"request_id": str(request_id), "mode": mode}
+    with span("ask", root):
+        for attempt in range(1, MAX_RETRIES + 2):
+            result.attempts = attempt
+            with step("plan") as attrs:
+                plan, usage = model.plan(plan_messages(question, mode, today, clarification, errors))
+                add_usage(usage)
+                attrs.update(usage, action=plan.action)
+            if plan.action == "cannot_answer":
+                break
+            if plan.action == "ask":
+                result.action = "ask"
+                result.question_back = plan.question
+                result.sentences = [plan.question]
+                break
+            try:
+                with step("guard") as attrs:
+                    sql = check_sql(plan.sql, mode)
+                with step("execute") as attrs:
+                    data = run_query(slug, mode, sql)
+                    attrs.update(row_count=len(data.rows), truncated=data.truncated)
+            except (Rejected, QueryFailed) as error:
+                errors.append(str(error))
+                continue
+            result.action, result.sql, result.result = "query", sql, data
+            if is_empty(data):
+                result.sentences = [NO_DATA]
+                break
+            with step("answer") as attrs:
+                answer, usage = model.answer(answer_messages(prompt_question, data))
+                add_usage(usage)
+                kept, result.dropped = filter_sentences(answer.sentences, data, prompt_question)
+                result.sentences = kept or ["Lihat hasil kueri pada tabel."]
+                attrs.update(usage, dropped=len(result.dropped))
+            break
+        root.update(result.usage, attempts=result.attempts, action=result.action)
+    return result

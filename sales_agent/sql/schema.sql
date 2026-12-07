@@ -110,3 +110,10 @@ BEGIN
     END IF;
 END $$;
 GRANT USAGE ON SCHEMA app TO app_writer;
+
+CREATE TABLE IF NOT EXISTS app.steps (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    request_id uuid NOT NULL, kind text NOT NULL, payload jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT INSERT (request_id, kind, payload) ON app.steps TO app_writer;
