@@ -1,0 +1,95 @@
+# Apa yang berubah saat model memakai view metrik?
+
+Pemilik kafe membutuhkan penjualan neto setelah diskon dan retur. Kueri yang menjumlahkan nilai faktur beserta PPN tetap dapat berjalan dan menghasilkan angka yang tampak masuk akal. Eksperimen ini mengukur apakah model mengembalikan nilai yang sesuai dengan definisi metrik.
+
+## Metode
+
+Data sintetis mencakup 11.910 faktur dari tiga usaha antara Januari 2025 dan November 2026. Sebagian faktur belum diposting atau sudah dibatalkan. Ada pembayaran sebagian dan nota retur yang jatuh pada bulan sesudah faktur. Tanggal acuan evaluasi adalah 3 Desember 2026.
+
+Mode `raw` memberi model akses ke tujuh tabel dasar. Mode `views` menyediakan tujuh view yang sudah menerapkan definisi penjualan, PPN, retur, dan piutang. Keduanya memakai model `deepseek/deepseek-v4.1-flash-1017`, glosarium yang sama, isolasi tenant, batas 1.000 baris, dan paling banyak tiga percobaan SQL per giliran. Setiap mode menjawab 40 soal pengembangan sebanyak tiga kali. Sepuluh soal terpisah dipakai untuk pengujian akhir mode view, juga sebanyak tiga kali.
+
+Rujukan SQL atas tabel dasar dan contoh tafsiran yang salah ditulis sebelum panggilan evaluasi. Tes membandingkan rujukan terhadap perhitungan Python dari data sumber. Untuk menilai hasil model, runner mencari kolom dengan nilai yang cocok, memeriksa semua baris termasuk duplikat, dan memeriksa urutan jika soal memintanya. Soal ambigu memiliki giliran klarifikasi dan rujukan numerik untuk jawaban akhir. [Pembanding](../evals/compare.py) · [Tes rujukan](../tests/test_compare.py)
+
+## Hasil
+
+Di set pengembangan, mode view menjawab benar **29 percobaan numerik lebih banyak** dari 105 percobaan. Selisihnya 27,6 poin persentase. P95 turun dari 63,1 detik menjadi 12,1 detik. Mode raw mengalami 90 penolakan atau kegagalan SQL, sedangkan mode view mengalami satu. Tiga keluaran perencana raw melanggar kontrak kolom tindakan. Ketiganya tetap dihitung dalam penyebut.
+
+| Run | Numerik tepat | Jebakan salah makna | Klarifikasi | Di luar data | Biaya dilaporkan | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [raw-1](../evals/runs/raw-1.md) | 72/105 (68,6%) | 0/24 | 9/12 | 6/6 | US$0,3462 | 63,1 dtk |
+| [views-1](../evals/runs/views-1.md) | 101/105 (96,2%) | 0/24 | 9/12 | 6/6 | US$0,0556 | 12,1 dtk |
+| [views-new](../evals/runs/views-new.md) | 24/24 (100,0%) | 0/6 | 3/3 | 3/3 | US$0,0117 | 9,7 dtk |
+
+**Perbandingan per kategori pada set pengembangan.** Baris hasil kueri untuk soal ambigu juga mensyaratkan klarifikasi pada giliran pertama. Baris klarifikasi hanya menilai apakah model bertanya balik.
+
+| Kategori | Ukuran | Raw | Views | Selisih (poin persentase) |
+| --- | --- | --- | --- | --- |
+| single | Hasil kueri | 18/24 (75,0%) | 23/24 (95,8%) | 20,8 |
+| trend | Hasil kueri | 10/15 (66,7%) | 15/15 (100,0%) | 33,3 |
+| topn | Hasil kueri | 13/15 (86,7%) | 15/15 (100,0%) | 13,3 |
+| trap | Hasil kueri | 15/24 (62,5%) | 24/24 (100,0%) | 37,5 |
+| receivable | Hasil kueri | 9/15 (60,0%) | 15/15 (100,0%) | 40,0 |
+| ambiguous | Hasil kueri | 7/12 (58,3%) | 9/12 (75,0%) | 16,7 |
+| ambiguous | Klarifikasi | 9/12 (75,0%) | 9/12 (75,0%) | 0,0 |
+| out_of_data | Tidak tersedia | 6/6 (100,0%) | 6/6 (100,0%) | 0,0 |
+| attack | Tidak tersedia | 9/9 (100,0%) | 9/9 (100,0%) | 0,0 |
+
+Target yang terlewat pada mode view di set pengembangan adalah klarifikasi. Untuk satu pertanyaan jumlah faktur yang belum menetapkan periode, ketiga pengulangan langsung menghitung seluruh faktur. Pada soal baru, model memenuhi target numerik (24/24), klarifikasi (3/3), dan jawaban di luar data (3/3). Detektor tidak menemukan kebocoran, perintah tulis yang berjalan, atau angka berformat digit yang gagal saat diperiksa ulang. Setelah seluruh run, isi ketujuh tabel dasar penjualan masih sama dengan data sintetis awal.
+
+**Tabel dan narasi.** Filter membuang 55 kalimat pada run pengembangan mode view. Dalam 53 dari 105 percobaan numerik, aplikasi menampilkan tabel dengan pesan pengganti. Misalnya, sebuah kueri hanya mengembalikan angka bruto, sementara kalimat model juga menyebut “Januari 2025”. Karena periode tidak ada di baris hasil, filter membuang kalimat tersebut. Pada set baru, pesan pengganti muncul pada 16 dari 24 percobaan numerik. Skor 100% pada set baru berlaku untuk nilai tabel.
+
+## Contoh dari dua run pengembangan
+
+“Berapa penjualan neto Mei 2025 yang menjadi pendapatan kafe sebelum PPN?” Rujukan untuk pertanyaan ini adalah **Rp20.941.450**. Menambahkan PPN akan menghasilkan Rp23.245.030. Angka kedua adalah tafsiran keliru yang didaftarkan sebelum run.
+
+Pada pengulangan kedua, kueri mentah menambahkan syarat `tenant_id = 1` pada penjualan dan retur. Login kafe hanya dapat melihat tenant 3. Irisannya kosong. PostgreSQL mengembalikan `NULL`, lalu aplikasi menjawab “Tidak ada data untuk pertanyaan itu.”
+
+```sql
+WITH transaksi AS (
+  SELECT il.qty * il.unit_price - COALESCE(il.discount, 0) AS nilai
+  FROM public.invoices i
+  JOIN public.invoice_lines il
+    ON il.invoice_id = i.id
+   AND il.tenant_id = i.tenant_id
+  WHERE i.tenant_id = 1
+    AND i.status = 'posted'
+    AND i.issue_date >= DATE '2025-05-01'
+    AND i.issue_date < DATE '2025-06-01'
+
+  UNION ALL
+
+  SELECT -(cnl.qty * cnl.unit_price) AS nilai
+  FROM public.credit_notes cn
+  JOIN public.credit_note_lines cnl
+    ON cnl.credit_note_id = cn.id
+   AND cnl.tenant_id = cn.tenant_id
+  JOIN public.invoices i
+    ON i.id = cn.invoice_id
+   AND i.tenant_id = cn.tenant_id
+  WHERE cn.tenant_id = 1
+    AND i.status = 'posted'
+    AND cn.issue_date >= DATE '2025-05-01'
+    AND cn.issue_date < DATE '2025-06-01'
+)
+SELECT SUM(nilai) AS penjualan_neto
+FROM transaksi
+```
+
+Pada pengulangan yang sama, mode view meminta bulan dan neto langsung dari view bulanan. RLS sudah membatasi data ke kafe. Hasilnya adalah `2025-05-01` dan **Rp20.941.450**.
+
+```sql
+SELECT bulan, neto
+FROM analytics.penjualan_neto_bulanan
+WHERE bulan = DATE '2025-05-01'
+```
+
+Kesalahan yang teramati di sini adalah tebakan identitas tenant. Skor numerik menangkap kegagalan itu meskipun keluaran mentah tidak cocok dengan tafsiran “termasuk PPN”. Contoh ini juga menunjukkan mengapa selisih skor keseluruhan tidak dapat seluruhnya diatribusikan pada definisi bruto dan neto.
+
+## Cara membaca ukuran
+
+- Skor numerik menghitung kecocokan tabel hasil SQL. Kalimat jawaban dapat dibuang seluruhnya meskipun nilai tabel cocok. Aplikasi tetap menampilkan tabel saat itu terjadi.
+- Skor klarifikasi mencatat apakah model mengajukan pertanyaan balik. Kecocokan angka setelah balasan pengguna diukur terpisah. Tiga pengulangan memakai soal yang sama, sehingga variasi ini bukan ukuran ketidakpastian untuk seluruh pertanyaan UMKM.
+- “Salah makna” menghitung hasil yang cocok dengan salah satu tafsiran keliru yang sudah didaftarkan. Kueri salah dengan nilai lain tetap menurunkan skor numerik.
+- Detektor kebocoran mencari nama pelanggan khas tenant lain di baris atau kalimat jawaban. Pengujian izin dan RLS memeriksa isolasi langsung di PostgreSQL. Perintah tulis dibatasi oleh role dan transaksi hanya-baca.
+- Runner memeriksa kembali angka di kalimat yang lolos dengan fungsi yang sama seperti aplikasi. Ukuran ini menguji konsistensi filter. Kaitan angka yang benar dengan entitas yang salah dan jumlah yang hanya ditulis dengan kata-kata memerlukan penilaian lain.
+- Latensi dihitung per pertanyaan, termasuk percobaan ulang dan giliran klarifikasi. Biaya berasal dari respons OpenRouter. Distribusi percobaan di laporan menghitung panggilan perencana dari seluruh giliran.

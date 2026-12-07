@@ -21,6 +21,18 @@ Target ditetapkan sebelum evaluasi model. Evaluasi membandingkan mode tabel ment
 | Kalimat dengan angka tanpa dukungan yang dipertahankan | 0 |
 | Biaya per pertanyaan dan latensi p95 | Dicatat |
 
+## Hasil evaluasi model
+
+Pada 40 soal pengembangan yang diulang tiga kali, view metrik menaikkan kecocokan hasil numerik dari **68,6% menjadi 96,2%**. Pada 10 soal baru, delapan memiliki rujukan numerik. Semua 24 percobaan numerik cocok. Target klarifikasi 90% terlewat pada set pengembangan (9/12) dan tercapai pada soal baru (3/3).
+
+| Run | Numerik tepat | Jebakan salah makna | Klarifikasi | Di luar data | Biaya dilaporkan | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [raw-1](evals/runs/raw-1.md) | 72/105 (68,6%) | 0/24 | 9/12 | 6/6 | US$0,3462 | 63,1 dtk |
+| [views-1](evals/runs/views-1.md) | 101/105 (96,2%) | 0/24 | 9/12 | 6/6 | US$0,0556 | 12,1 dtk |
+| [views-new](evals/runs/views-new.md) | 24/24 (100,0%) | 0/6 | 3/3 | 3/3 | US$0,0117 | 9,7 dtk |
+
+Ketiga run menelan biaya **US$0,4135**. Pemeriksaan tidak menemukan nama pelanggan tenant lain atau perintah tulis yang berjalan. Pada set baru, 16 dari 24 percobaan numerik menampilkan tabel dengan pesan pengganti karena filter membuang seluruh kalimat model. Pada set pengembangan, tiga keluaran perencana mode raw gagal validasi. Semua percobaan tersebut tetap masuk laporan. [Studi kasus, contoh SQL, dan hasil per kategori](docs/case-study.md)
+
 ## Cara kerja
 
 ```mermaid
@@ -68,6 +80,16 @@ uv run --locked pytest -q
 ```
 
 Jika port 5432 sudah terpakai, isi `SALES_DB_PORT=55432` di `.env` dan ganti port di `DATABASE_URL`. Password basis data bawaan ditujukan untuk demo lokal.
+
+## Mengulangi evaluasi
+
+Setelah database demo terisi dan `DATABASE_URL` diset, jalankan runner dengan nama baru. Setiap run menyimpan jurnal JSONL dan laporan Markdown. Opsi `--fake` menguji alur penilaian dengan hasil rujukan. Lepaskan opsi itu untuk mengirim pertanyaan ke model dan memakai kredit OpenRouter.
+
+```sh
+uv run --locked --env-file .env python -m evals.run --mode views --set dev --reps 1 --fake --name cek-lokal
+```
+
+Run model yang dilaporkan memakai tiga pengulangan dan empat pekerja paralel. Rujukan dibekukan sebelum run. Set baru dijalankan sesudah kedua mode menyelesaikan set pengembangan.
 
 ## Batas yang diketahui
 

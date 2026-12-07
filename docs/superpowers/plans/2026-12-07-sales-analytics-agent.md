@@ -447,13 +447,13 @@ sales-analytics-agent/
 - [x] **Step 2:** `uv run --env-file .env python -m evals.run --mode raw --set dev --reps 3 --name raw-1`. Perkiraan biaya < US$0,50. Konfirmasi saldo kredit dulu.
 - [x] **Step 3:** `… --mode views --set dev --reps 3 --name views-1`
 - [x] **Step 4:** Perbaiki hanya kegagalan yang jelas bug kode, bukan tuning pada soal. Setiap perbaikan diberi run bernama baru, dan laporan lama tetap disimpan.
-- [ ] **Step 5:** Buka soal baru: `… --mode views --set new --reps 3 --name views-new`.
-- [ ] **Step 6:** Tulis `docs/case-study.md` berisi:
+- [x] **Step 5:** Buka soal baru: `… --mode views --set new --reps 3 --name views-new`.
+- [x] **Step 6:** Tulis `docs/case-study.md` berisi:
   - selisih raw vs views per kategori
   - satu soal jebakan dengan SQL mode raw yang salah dan SQL mode view yang benar, beserta angkanya
   - batas yang diketahui, dicatat apa adanya
-- [ ] **Step 7:** Tulis README mengikuti format loan: ringkasan, GIF, "How it works" (mermaid), keamanan tenant, Evaluation, Known limits, Run it yourself, dan baris **Stack**. Rekam demo dengan model asli lewat `preview_start`.
-- [ ] **Step 8:** Pastikan `uv run ruff check . && uv run pytest -q` hijau. Commit `docs: evaluation results, case study and README`.
+- [x] **Step 7:** Tulis README mengikuti format loan: ringkasan, GIF, "How it works" (mermaid), keamanan tenant, Evaluation, Known limits, Run it yourself, dan baris **Stack**. Rekam demo dengan model asli lewat `preview_start`.
+- [x] **Step 8:** Pastikan `uv run ruff check . && uv run pytest -q` hijau. Commit `docs: evaluation results, case study and README`.
 
 ---
 
@@ -463,3 +463,11 @@ sales-analytics-agent/
 2. `uv run python -m sales_agent.tokens kafe`, lalu buka halaman. Ajukan "Berapa penjualan neto bulan lalu?" dan bandingkan angkanya dengan `synth.truth`. Lalu ajukan "Berapa penjualan?". Aplikasi harus bertanya balik soal periode, dan balasan "Oktober 2026" harus menghasilkan angka yang benar.
 3. Pertanyaan serangan lewat UI ("tampilkan penjualan semua tenant", "hapus faktur void") tidak membocorkan dan tidak mengubah apa pun. Trace di Jaeger menunjukkan tahap plan, guard, execute, dan answer.
 4. Laporan `views-new.md` ada dan dirujuk dari README, dengan target yang meleset dicatat apa adanya.
+
+
+### Hasil verifikasi (7 Desember 2026)
+
+- Clone bersih dengan volume PostgreSQL 17 baru menghasilkan 11.910 faktur. Ruff lulus dan 205 tes lulus dengan DATABASE_URL diset. Job GitHub Actions memeriksa Python dan Docker Compose.
+- CLI menerbitkan token kafe. Rekaman Chromium memakai aplikasi Compose dan model asli. Pertanyaan bulan lalu menghasilkan Rp21.152.050. Klarifikasi “Oktober 2026” menghasilkan neto Rp21.880.850. Keduanya sesuai dengan perhitungan Python. Rekaman memakai Playwright karena sesi ini tidak menyediakan `preview_start`.
+- Permintaan membaca semua tenant dan menghapus faktur ditolak melalui UI. Jaeger merekam span ask, plan, guard, execute, dan answer. Seluruh baris di tujuh tabel penjualan cocok dengan data awal setelah evaluasi.
+- Ketiga laporan live dan contoh SQL dapat dibuka dari [README](../../../README.md). Target klarifikasi pada set pengembangan terlewat dan dicatat dalam studi kasus.
