@@ -212,16 +212,16 @@ sales-analytics-agent/
   - `run_query(slug: str, mode: Mode, sql: str, max_rows: int = 1000) -> QueryResult`
   - `is_empty(result) -> bool`: True jika tidak ada baris, atau satu baris dengan semua nilai `None`.
 
-- [ ] **Step 1: Tulis tes yang gagal**:
+- [x] **Step 1: Tulis tes yang gagal**:
   - `test_returns_columns_and_rows`
   - `test_truncates_at_max_rows`: `max_rows=5` pada `analytics.penjualan` menghasilkan 5 baris dan `truncated is True`.
   - `test_db_error_becomes_query_failed`: kolom yang tidak ada menghasilkan `QueryFailed` yang pesannya memuat nama kolom.
   - `test_timeout_becomes_query_failed`
   - `test_is_empty_for_null_aggregate`: `select sum(neto) from analytics.penjualan_neto_bulanan where bulan = '2024-01-01'` → `is_empty`.
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_execute.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Implementasikan dengan `cursor.execute` lalu `fetchmany(max_rows + 1)`. Koneksi dibuka dan ditutup per panggilan.
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS.
-- [ ] **Step 5:** Commit `feat: run tenant queries read-only with limits`.
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_execute.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Implementasikan dengan `cursor.execute` lalu `fetchmany(max_rows + 1)`. Koneksi dibuka dan ditutup per panggilan.
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS.
+- [x] **Step 5:** Commit `feat: run tenant queries read-only with limits`.
 
 ### Task 6: Model dan prompt
 
