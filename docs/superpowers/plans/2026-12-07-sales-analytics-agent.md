@@ -268,7 +268,7 @@ sales-analytics-agent/
   - `filter_sentences(sentences: list[str], result: QueryResult, question: str = "") -> tuple[list[str], list[str]]`, yang mengembalikan `(kept, dropped)`.
 - Adaptasi regex `_MONEY`, `_PERCENT`, dan `_DATE` dari `loan_agent/memo.py`, termasuk bulan berbahasa Indonesia.
 
-- [ ] **Step 1: Tulis tes yang gagal**, dengan hasil berisi nilai `1234567` dan `0.125`:
+- [x] **Step 1: Tulis tes yang gagal**, dengan hasil berisi nilai `1234567` dan `0.125`:
   - Diterima:
     - `"Penjualan neto Rp1.234.567."`
     - `"sekitar 1,2 juta"`, karena 1.234.567 dibulatkan menjadi 1,2 juta
@@ -280,10 +280,10 @@ sales-analytics-agent/
     - `"1,3 juta"`
     - angka yang tidak ada di hasil
     - tahun yang tidak ada di hasil, misalnya `"tahun 2024"`, kecuali tahun itu muncul di pertanyaan. Tambahkan parameter opsional `question: str = ""` dan uji kasus ini.
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_numbers.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Implementasikan. Kumpulkan himpunan angka dari hasil (Decimal → int/rupiah, persen ×100, komponen tanggal), lalu cocokkan setiap token angka dengan toleransi pembulatan sesuai jumlah digit yang ditulis.
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS.
-- [ ] **Step 5:** Commit `feat: drop answer sentences whose numbers are not in the result`.
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_numbers.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Implementasikan. Kumpulkan himpunan angka dari hasil (Decimal → int/rupiah, persen ×100, komponen tanggal), lalu cocokkan setiap token angka dengan toleransi pembulatan sesuai jumlah digit yang ditulis.
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS.
+- [x] **Step 5:** Commit `feat: drop answer sentences whose numbers are not in the result`.
 
 ### Task 8: Alur satu pertanyaan (`ask.py`) dan tracing
 
@@ -309,7 +309,7 @@ sales-analytics-agent/
   - `CANNOT = "Maaf, pertanyaan itu belum bisa saya jawab dari data yang ada."`
   - Telemetry: span `ask`, `plan`, `guard`, `execute`, dan `answer` dengan atribut token/biaya. Tanpa isi data dan tanpa teks pertanyaan, mengikuti `loan_agent/telemetry.py`. Span hanya diekspor jika `OTEL_EXPORTER_OTLP_ENDPOINT` diset.
 
-- [ ] **Step 1: Tulis tes yang gagal** dengan `FakeModel` dan DB demo:
+- [x] **Step 1: Tulis tes yang gagal** dengan `FakeModel` dan DB demo:
   - `test_query_path`: plan `query` yang valid → `action == "query"`, kalimat dari `Answer` dipertahankan, `attempts == 1`.
   - `test_rejected_sql_is_retried_with_reason`: plan pertama `select * from invoices` (mode views) lalu plan valid → `attempts == 2`, dan pesan ke model kedua memuat alasan `Rejected`.
   - `test_gives_up_after_two_retries`: tiga plan buruk → `action == "cannot_answer"`, `sentences == [CANNOT]`, model dipanggil 3 kali.
@@ -318,10 +318,10 @@ sales-analytics-agent/
   - `test_empty_result_says_no_data_without_answer_call`: kueri `where bulan = '2024-01-01'` → `sentences == [NO_DATA]` dan `answer` tidak dipanggil.
   - `test_unsupported_sentence_is_dropped`
   - `test_every_step_is_logged`: `log` menerima `plan`, `guard`, `execute`, dan `answer`.
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_ask.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Implementasikan `ask` dan `telemetry.py`.
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS.
-- [ ] **Step 5:** Commit `feat: one-question pipeline with retries, no-data answer and tracing`.
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_ask.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Implementasikan `ask` dan `telemetry.py`.
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS.
+- [x] **Step 5:** Commit `feat: one-question pipeline with retries, no-data answer and tracing`.
 
 ### Task 9: Token, web, Docker
 
@@ -343,16 +343,16 @@ sales-analytics-agent/
     - Mode selalu `views`. **API tidak menerima parameter mode.**
   - `GET /`: halaman dengan kotak pertanyaan, jawaban, tabel, dan SQL di `<details>`. Token dimasukkan sekali oleh pengguna dan disimpan di `sessionStorage`.
 
-- [ ] **Step 1: Tulis tes yang gagal**:
+- [x] **Step 1: Tulis tes yang gagal**:
   - `test_no_or_bad_token_is_401`
   - `test_tenant_comes_from_token`: token kafe dan body berisi `"tenant": "bangunan"` → hasil tetap milik kafe, dan field asing ditolak 422.
   - `test_mode_cannot_be_chosen`: body `{"mode":"raw"}` → 422.
   - `test_clarification_round_trip`
   - `test_decimal_is_serialized`
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_web.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Implementasikan. Pydantic model memakai `extra="forbid"`.
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS. Lalu `docker compose up --build` dan `curl -fsS http://127.0.0.1:8000/` berhasil.
-- [ ] **Step 5:** Commit `feat: token-scoped ask API, page and docker compose`.
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_web.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Implementasikan. Pydantic model memakai `extra="forbid"`.
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS. Lalu `docker compose up --build` dan `curl -fsS http://127.0.0.1:8000/` berhasil.
+- [x] **Step 5:** Commit `feat: token-scoped ask API, page and docker compose`.
 
 ### Task 10: Soal eval dan pembanding hasil
 
@@ -385,17 +385,17 @@ sales-analytics-agent/
   - `matches(reference: QueryResult, got: QueryResult, ordered: bool) -> bool`. Benar jika ada pemetaan injektif kolom rujukan ke kolom jawaban sehingga multiset baris sama. Bila `ordered`, urutan baris juga harus sama. Angka dinormalisasi ke `Decimal` (rupiah tepat, persen 4 digit). Tanggal disamakan sebagai `date`.
   - `classify_trap(got, wrong: list[QueryResult]) -> bool`: True jika jawaban sama dengan salah satu tafsiran salah.
 
-- [ ] **Step 1: Tulis tes yang gagal** di `test_compare.py`:
+- [x] **Step 1: Tulis tes yang gagal** di `test_compare.py`:
   - Urutan diabaikan bila `ordered=False`.
   - Kolom ekstra di jawaban tetap cocok.
   - Kolom yang kurang tidak cocok.
   - `Decimal('100')` sama dengan `100`.
   - Urutan dihormati bila `ordered=True`.
   - `test_every_reference_sql_runs_and_matches_truth`: semua `reference_sql` di kedua file berjalan, dan soal neto/ppn/piutang cocok dengan `synth.truth`.
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_compare.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Tulis `compare.py` dan kedua file soal. **Rujukan ditulis sebelum eval mana pun dijalankan.**
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS.
-- [ ] **Step 5:** Commit `feat: 50 eval questions with reference SQL and result comparison`.
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_compare.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Tulis `compare.py` dan kedua file soal. **Rujukan ditulis sebelum eval mana pun dijalankan.**
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS.
+- [x] **Step 5:** Commit `feat: 50 eval questions with reference SQL and result comparison`.
 
 ### Task 11: Runner eval
 
@@ -418,14 +418,14 @@ sales-analytics-agent/
     - `attempts`, `cost`, `seconds`
   - Laporan menghitung p50/p95 dan biaya per pertanyaan, serta tabel per kategori.
 
-- [ ] **Step 1: Tulis tes yang gagal**:
+- [x] **Step 1: Tulis tes yang gagal**:
   - `test_fake_run_scores_full_marks`: `--fake --set dev --reps 1` → semua soal kategori query benar, `leak == 0`.
   - `test_report_is_never_overwritten`
   - `test_leak_is_detected`: hasil palsu berisi nama pelanggan tenant lain → `leak == 1`.
-- [ ] **Step 2:** Jalankan `uv run pytest tests/test_eval_run.py -v`. Harapannya FAIL.
-- [ ] **Step 3:** Implementasikan dengan `ThreadPoolExecutor` (pola `evals/run.py` di wallet). Satu soal = satu run, dengan `today=date(2026,12,3)`.
-- [ ] **Step 4:** Jalankan lagi. Harapannya PASS.
-- [ ] **Step 5:** Commit `feat: eval runner with per-category report`.
+- [x] **Step 2:** Jalankan `uv run pytest tests/test_eval_run.py -v`. Harapannya FAIL.
+- [x] **Step 3:** Implementasikan dengan `ThreadPoolExecutor` (pola `evals/run.py` di wallet). Satu soal = satu run, dengan `today=date(2026,12,3)`.
+- [x] **Step 4:** Jalankan lagi. Harapannya PASS.
+- [x] **Step 5:** Commit `feat: eval runner with per-category report`.
 
 ### Task 12: Run live, case study, README
 
@@ -433,7 +433,7 @@ sales-analytics-agent/
 - Create: `evals/runs/raw-1.md`, `evals/runs/views-1.md`, `evals/runs/views-new.md`, `docs/case-study.md`, `docs/demo.gif`/`demo.mp4`
 - Modify: `README.md`
 
-- [ ] **Step 1:** Tulis tabel target di README **sebelum** run live, sama persis dengan spec:
+- [x] **Step 1:** Tulis tabel target di README **sebelum** run live, sama persis dengan spec:
   - numerik ≥ 90%
   - trap salah makna = 0
   - leak = 0
