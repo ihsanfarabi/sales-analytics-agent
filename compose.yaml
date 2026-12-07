@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:17
+    ports:
+      - "127.0.0.1:${SALES_DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - sales_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  sales_db:

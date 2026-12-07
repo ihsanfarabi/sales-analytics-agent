@@ -93,22 +93,22 @@ sales-analytics-agent/
   - `payments(id, tenant_id, invoice_id, paid_date date, amount numeric(14,0))`
 - RLS diaktifkan di setiap tabel dasar dengan policy `tenant_id = (select id from tenants where current_user in (db_role, db_role_raw))`. Tabel `tenants` juga diberi RLS.
 
-- [ ] **Step 1:** Buat `pyproject.toml` (deps: fastapi, uvicorn, psycopg[binary], sqlglot, pydantic, pyyaml, httpx, opentelemetry-sdk, opentelemetry-exporter-otlp-proto-http; dev: pytest, ruff) dan `compose.yaml` dengan service `db: postgres:17` di `127.0.0.1:5432`. Jalankan `uv lock`. `git init`, lalu commit spec dan plan yang sudah ada.
-- [ ] **Step 2: Tulis tes yang gagal** di `tests/test_db.py`. Tes membuat dua tenant contoh (`a`, `b`) dengan satu baris per tabel:
+- [x] **Step 1:** Buat `pyproject.toml` (deps: fastapi, uvicorn, psycopg[binary], sqlglot, pydantic, pyyaml, httpx, opentelemetry-sdk, opentelemetry-exporter-otlp-proto-http; dev: pytest, ruff) dan `compose.yaml` dengan service `db: postgres:17` di `127.0.0.1:5432`. Jalankan `uv lock`. `git init`, lalu commit spec dan plan yang sudah ada.
+- [x] **Step 2: Tulis tes yang gagal** di `tests/test_db.py`. Tes membuat dua tenant contoh (`a`, `b`) dengan satu baris per tabel:
   - `test_tenant_sees_only_own_rows[views|raw]`: untuk tiap tabel dasar di mode raw, `select tenant_id` hanya mengembalikan id tenant `a`.
   - `test_tenant_cannot_switch_role`: `select set_config('role', 't_b', false)` melempar `psycopg.errors.InsufficientPrivilege`.
   - `test_custom_setting_changes_nothing`: setelah `select set_config('app.tenant_id', '<id b>', false)`, jumlah baris tetap milik `a`.
   - `test_tenant_cannot_write`: `insert into customers …` melempar `ReadOnlySqlTransaction` atau `InsufficientPrivilege`.
   - `test_views_role_cannot_read_base_tables`: `select * from invoices` sebagai `t_a` melempar `InsufficientPrivilege`.
   - `test_statement_timeout`: `select pg_sleep(6)` melempar `QueryCanceled`.
-- [ ] **Step 3:** Jalankan `docker compose up -d db && DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres uv run pytest tests/test_db.py -v`. Harapannya FAIL, karena `setup`/`tenant_conn` belum ada.
-- [ ] **Step 4:** Tulis `schema.sql` dan `db.py`.
+- [x] **Step 3:** Jalankan `docker compose up -d db && DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres uv run pytest tests/test_db.py -v`. Harapannya FAIL, karena `setup`/`tenant_conn` belum ada.
+- [x] **Step 4:** Tulis `schema.sql` dan `db.py`.
   - Gunakan `create … if not exists` dan `drop policy if exists` supaya idempoten.
   - Role dibuat lewat blok `DO` (cek `pg_roles`) dengan `LOGIN NOINHERIT`. `ALTER ROLE … SET default_transaction_read_only = on`.
   - `t_*_raw` mendapat `SELECT` pada tabel dasar. `t_*` tidak mendapat apa pun di `public` selain `tenants` (untuk subquery policy). Cek apakah subquery `tenants` di policy perlu grant terpisah untuk `t_*`.
   - Daftar tenant tetap: `bangunan`, `distributor`, `kafe`.
-- [ ] **Step 5:** Jalankan perintah yang sama. Harapannya PASS.
-- [ ] **Step 6:** Tulis CI di `ci.yml` dengan service `postgres:17` (env `POSTGRES_PASSWORD=postgres`), `DATABASE_URL` diset, lalu `uv run --locked ruff check .` dan `uv run --locked pytest -q`. Commit dengan pesan `feat: postgres schema with a login role and RLS per tenant`.
+- [x] **Step 5:** Jalankan perintah yang sama. Harapannya PASS.
+- [x] **Step 6:** Tulis CI di `ci.yml` dengan service `postgres:17` (env `POSTGRES_PASSWORD=postgres`), `DATABASE_URL` diset, lalu `uv run --locked ruff check .` dan `uv run --locked pytest -q`. Commit dengan pesan `feat: postgres schema with a login role and RLS per tenant`.
 
 ### Task 2: Data sintetis dan truth
 

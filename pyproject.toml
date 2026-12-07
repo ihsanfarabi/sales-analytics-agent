@@ -1,0 +1,23 @@
+[project]
+name = "sales-analytics-agent"
+version = "0.1.0"
+description = "Agen analitik penjualan untuk UMKM"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi", "httpx", "opentelemetry-exporter-otlp-proto-http",
+    "opentelemetry-sdk", "psycopg[binary]>=3.2,<4", "pydantic>=2",
+    "pyyaml", "sqlglot", "uvicorn",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F", "I"]
