@@ -197,3 +197,57 @@ def test_period_in_question_does_not_authorize_unscoped_ranking_sql(load_demo):
     stages = []
     reply = ask(model, "kafe", RANKING, today=TODAY, log=lambda kind, _: stages.append(kind))
     assert reply.action == "cannot_answer" and stages == ["plan"] * 3
+
+
+@pytest.mark.parametrize("recover", [True, False])
+def test_invalid_plan_retries_before_sql_and_counts_paid_calls(load_demo, recover):
+    import json
+
+    import httpx
+
+    from sales_agent.model import OpenRouterModel
+
+    invalid = GOOD.model_dump() | {"question": "Keluaran tidak valid"}
+    payloads = [invalid, GOOD.model_dump(), {"sentences": [TEXT]}] if recover else [invalid] * 3
+    requests = []
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payloads[len(requests) - 1])}}],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 4, "cost": 0.001},
+            },
+        )
+
+    stages = []
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        reply = ask(
+            OpenRouterModel("test", http=http),
+            "kafe",
+            QUESTION,
+            today=TODAY,
+            log=lambda kind, attrs: stages.append((kind, attrs)),
+        )
+    assert reply.action == ("query" if recover else "cannot_answer")
+    assert reply.attempts == (2 if recover else 3)
+    assert reply.usage == {"input_tokens": 33, "output_tokens": 12, "cost": pytest.approx(0.003)}
+    assert [kind for kind, _ in stages] == (["plan", "plan", "guard", "execute", "answer"] if recover else ["plan"] * 3)
+    assert "errors" in json.loads(requests[1]["messages"][-1]["content"])
+    assert "Keluaran tidak valid" not in str(stages)
+    if recover:
+        assert reply.sentences == [TEXT]
+
+
+def test_cross_year_trend_binds_each_month_to_its_own_row(load_demo):
+    sql = (
+        "SELECT * FROM (VALUES (DATE '2025-12-01', 1234.50), (DATE '2026-01-01', -20.75)) "
+        "AS t(bulan, penjualan_neto) ORDER BY bulan"
+    )
+    plan = GOOD.model_copy(update={"result_shape": "table", "sql": sql})
+    model = FakeModel([plan], [Answer(sentences=["Penjualan bulan pertama -20,75.", "Bulan berikutnya 1.234,50."])])
+    reply = ask(model, "kafe", "Berapa penjualan neto tiap bulan dari Desember 2025 sampai Januari 2026?", today=TODAY)
+    assert len(reply.sentences) == 2
+    assert "Desember 2025" in reply.sentences[0] and "1.234,50" in reply.sentences[0]
+    assert "Januari 2026" in reply.sentences[1] and "-20,75" in reply.sentences[1]

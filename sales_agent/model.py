@@ -3,7 +3,7 @@ from copy import deepcopy
 from typing import Literal, Protocol, Self
 
 import httpx
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1017"
@@ -27,6 +27,17 @@ class Plan(BaseModel):
         if (self.action == "query") != (self.result_shape is not None):
             raise ValueError("Tetapkan result_shape hanya untuk query.")
         return self
+
+
+class InvalidPlan(ValueError):
+    """Balasan model selesai dan ditagihkan, tetapi isinya melanggar skema Plan."""
+
+    def __init__(self, usage: dict):
+        super().__init__(
+            "Perbaiki JSON Plan. Untuk query isi sql, untuk ask isi question, untuk cannot_answer isi reason. "
+            "Isi dua kolom tindakan lainnya dengan string kosong. result_shape hanya diisi untuk query."
+        )
+        self.usage = usage
 
 
 class Answer(BaseModel):
@@ -73,13 +84,20 @@ class OpenRouterModel:
             raise ValueError("Respons OpenRouter tidak memuat keluaran model.") from exc
         if choice.get("finish_reason") != "stop" or message.get("refusal") or not isinstance(content, str):
             raise ValueError("OpenRouter tidak mengembalikan keluaran terstruktur yang lengkap.")
-        result = schema.model_validate_json(content)
-        usage = data.get("usage") or {}
-        return result, {
-            "input_tokens": usage.get("prompt_tokens") or 0,
-            "output_tokens": usage.get("completion_tokens") or 0,
-            "cost": usage.get("cost") or 0.0,
+        billed = data.get("usage") or {}
+        usage = {
+            "input_tokens": billed.get("prompt_tokens") or 0,
+            "output_tokens": billed.get("completion_tokens") or 0,
+            "cost": billed.get("cost") or 0.0,
         }
+
+        try:
+            result = schema.model_validate_json(content)
+        except ValidationError:
+            if schema is Plan:
+                raise InvalidPlan(usage) from None
+            raise
+        return result, usage
 
     def plan(self, messages: list[dict]) -> tuple[Plan, dict]:
         return self._complete(messages, Plan)

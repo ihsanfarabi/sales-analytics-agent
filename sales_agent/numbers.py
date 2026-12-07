@@ -6,27 +6,22 @@ from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from sales_agent.execute import QueryResult
 
-_MONTHS = {
-    name: month
-    for month, names in enumerate(
-        (
-            "januari jan",
-            "februari feb",
-            "maret mar",
-            "april apr",
-            "mei",
-            "juni jun",
-            "juli jul",
-            "agustus agu agt",
-            "september sep sept",
-            "oktober okt",
-            "november nov",
-            "desember des",
-        ),
-        start=1,
-    )
-    for name in names.split()
-}
+_MONTH_SPELLINGS = (
+    "januari jan",
+    "februari feb",
+    "maret mar",
+    "april apr",
+    "mei",
+    "juni jun",
+    "juli jul",
+    "agustus agu agt",
+    "september sep sept",
+    "oktober okt",
+    "november nov",
+    "desember des",
+)
+MONTH_NAMES = tuple(names.split()[0].capitalize() for names in _MONTH_SPELLINGS)
+_MONTHS = {name: month for month, names in enumerate(_MONTH_SPELLINGS, start=1) for name in names.split()}
 _DATE = re.compile(
     r"(?<![\w/-])(?P<iso_year>\d{4})-(?P<iso_month>\d{2})(?:-(?P<iso_day>\d{2}))?(?!\w|-\d)"
     r"|(?<![\w/])(?P<day>\d{1,2})/(?P<month>\d{1,2})/(?P<year>\d{4})(?![\w/])"
@@ -83,18 +78,66 @@ def _matches_amount(match: re.Match, numbers: set[Decimal], scale: int) -> bool:
     return False
 
 
-def scalar_sentence(result: QueryResult) -> str | None:
-    """Salin satu nilai numerik persis, tanpa menebak satuan atau menjumlahkan baris."""
-    if result.truncated or len(result.rows) != 1 or len(result.columns) != 1:
-        return None
-    value = result.rows[0][0]
+def _formatted_number(value) -> str | None:
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         return None
     number = Decimal(str(value))
     if not number.is_finite():
         return None
-    formatted = format(number, ",f").translate(str.maketrans(",.", ".,"))
-    return f"Hasilnya sebesar {formatted}."
+    return format(number, ",f").translate(str.maketrans(",.", ".,"))
+
+
+def scalar_sentence(result: QueryResult) -> str | None:
+    """Salin satu nilai numerik persis, tanpa menebak satuan atau menjumlahkan baris."""
+    if result.truncated or len(result.rows) != 1 or len(result.columns) != 1:
+        return None
+    value = _formatted_number(result.rows[0][0])
+    return f"Hasilnya sebesar {value}." if value is not None else None
+
+
+def _month_column(column: str) -> bool:
+    return bool({"bulan", "month"} & set(column.casefold().split("_")))
+
+
+def _month_start(value) -> date | None:
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}(?:-01)?", value):
+        try:
+            value = date.fromisoformat(value[:7] + "-01")
+        except ValueError:
+            return None
+    if isinstance(value, date) and value.day == 1:
+        return date(value.year, value.month, 1)
+    return None
+
+
+def monthly_sentences(result: QueryResult) -> list[str]:
+    """Baca bulan dan semua metrik numerik dari baris yang sama dalam urutan tabel."""
+    months = [
+        i
+        for i, name in enumerate(result.columns)
+        if _month_column(name) and all(_month_start(row[i]) for row in result.rows)
+    ]
+    if len(months) != 1 or len(result.columns) < 2 or not result.rows:
+        return []
+    index = months[0]
+    metrics = [(i, name.replace("_", " ")) for i, name in enumerate(result.columns) if i != index]
+    seen = set()
+    sentences = []
+    for row in result.rows:
+        month = _month_start(row[index])
+        if month in seen:
+            return []
+        seen.add(month)
+        parts = []
+        for i, name in metrics:
+            value = "tidak tersedia" if row[i] is None else _formatted_number(row[i])
+            if value is None or not re.fullmatch(r"[^\W\d_]+(?: [^\W\d_]+)*", name):
+                return []
+            parts.append(f"{name} {value}")
+        sentences.append(f"Pada {MONTH_NAMES[month.month - 1]} {month.year}, {', '.join(parts)}.")
+    if result.truncated:
+        sentences.append("Tabel hanya memuat sebagian hasil.")
+    return sentences
 
 
 def _report_month(match, sentence, question):
@@ -121,6 +164,8 @@ def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
             value = row[index]
             if isinstance(value, date):
                 dates.update(((value.year, value.month, value.day), (value.year, value.month, None)))
+            elif isinstance(value, str) and _month_column(column) and (month := _month_start(value)):
+                dates.add((month.year, month.month, None))
             elif isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
                 number = Decimal(str(value))
                 if number.is_finite():

@@ -288,6 +288,7 @@ def _evaluate(case, rep, mode, fake, model_name, stop):
             record["cannot_answer_ok"] = int(
                 q["expect"] == "cannot_answer"
                 and reply.action == "cannot_answer"
+                and bool(model.plans)
                 and model.plans[-1]["action"] == "cannot_answer"
             )
             if record["ask_ok"]:

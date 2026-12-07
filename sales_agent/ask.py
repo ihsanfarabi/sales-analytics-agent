@@ -10,8 +10,8 @@ from psycopg.types.json import Jsonb
 from sales_agent.db import Mode, app_conn
 from sales_agent.execute import QueryFailed, QueryResult, is_empty, run_query
 from sales_agent.guard import Rejected, check_sql
-from sales_agent.model import Model
-from sales_agent.numbers import filter_sentences, scalar_sentence
+from sales_agent.model import InvalidPlan, Model
+from sales_agent.numbers import filter_sentences, monthly_sentences, scalar_sentence
 from sales_agent.prompt import answer_messages, has_explicit_period, plan_messages
 from sales_agent.telemetry import span
 
@@ -75,7 +75,13 @@ def ask(
         for attempt in range(1, MAX_RETRIES + 2):
             result.attempts = attempt
             with step("plan") as attrs:
-                plan, usage = model.plan(plan_messages(question, mode, today, clarification, errors))
+                try:
+                    plan, usage = model.plan(plan_messages(question, mode, today, clarification, errors))
+                except InvalidPlan as error:
+                    add_usage(error.usage)
+                    attrs.update(error.usage, error_type="InvalidPlan")
+                    errors.append(str(error))
+                    continue
                 add_usage(usage)
                 attrs.update(usage, action=plan.action)
             if plan.action == "cannot_answer":
@@ -120,6 +126,10 @@ def ask(
                 result.sentences = [NO_DATA]
                 break
             with step("answer") as attrs:
+                if plan.result_shape == "table" and (sentences := monthly_sentences(data)):
+                    result.sentences = sentences
+                    attrs.update(source="monthly_rows", dropped=0)
+                    break
                 answer, usage = model.answer(answer_messages(prompt_question, data))
                 add_usage(usage)
                 kept, result.dropped = filter_sentences(answer.sentences, data, prompt_question)

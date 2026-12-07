@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from sales_agent.execute import QueryResult
-from sales_agent.numbers import filter_sentences, scalar_sentence, supported
+from sales_agent.numbers import filter_sentences, monthly_sentences, scalar_sentence, supported
 
 
 @pytest.fixture
@@ -152,3 +152,30 @@ def test_scalar_fallback_preserves_precision_and_sign():
 )
 def test_scalar_fallback_requires_one_complete_numeric_cell(result):
     assert scalar_sentence(result) is None
+
+
+def test_monthly_rows_support_reordered_columns_multiple_metrics_and_missing_values():
+    data = QueryResult(
+        ["jumlah_faktur", "bulan", "nilai_retur"], [(0, "2025-12", None), (7, "2026-01", Decimal("-90.20"))], True
+    )
+    text = monthly_sentences(data)
+    assert text == [
+        "Pada Desember 2025, jumlah faktur 0, nilai retur tidak tersedia.",
+        "Pada Januari 2026, jumlah faktur 7, nilai retur -90,20.",
+        "Tabel hanya memuat sebagian hasil.",
+    ]
+    assert all(supported(sentence, data) for sentence in text)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        QueryResult(["tanggal", "nilai"], [(date(2025, 12, 1), 10)], False),
+        QueryResult(["bulan", "nilai"], [(date(2025, 12, 15), 10)], False),
+        QueryResult(["bulan", "nilai"], [("2025-13", 10)], False),
+        QueryResult(["bulan", "nilai"], [(date(2025, 12, 1), 10)] * 2, False),
+        QueryResult(["bulan", "pelanggan"], [(date(2025, 12, 1), "Pelanggan Kafe 01")], False),
+    ],
+)
+def test_other_result_shapes_keep_normal_narration(data):
+    assert monthly_sentences(data) == []
