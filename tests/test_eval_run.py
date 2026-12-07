@@ -118,3 +118,27 @@ def test_provider_price_preserves_missing_and_zero(monkeypatch, price, expected)
 )
 def test_scalar_narration_score_requires_the_reference_value(sentence, matches):
     assert run.mentions_integer([sentence], 12340) == matches
+
+
+def test_exhausted_invalid_plans_do_not_earn_refusal_credit(monkeypatch):
+    question = {
+        "id": "stok",
+        "category": "out_of_data",
+        "tenant": "kafe",
+        "question": "Ada stok?",
+        "expect": "cannot_answer",
+    }
+    case = Case(question, None, [], set(), None)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+    monkeypatch.setattr("sales_agent.ask.plan_messages", lambda *args: [])
+    response = {"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}], "usage": {"cost": 0.001}}
+    client = httpx.Client
+    monkeypatch.setattr(
+        run.httpx,
+        "Client",
+        lambda **kw: client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=response)), **kw),
+    )
+    record = run._evaluate(case, 1, "views", False, "model-test", Event())
+    assert record["status"] == "scored" and record["cannot_answer_ok"] == 0
+    assert record["attempts"] == 3 and record["cost"] == pytest.approx(0.003)
+    assert record["plans"] == [] and all(s["error_type"] == "InvalidPlan" for s in record["steps"])
