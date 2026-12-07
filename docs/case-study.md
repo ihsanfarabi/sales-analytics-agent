@@ -60,6 +60,23 @@ Pemeriksaan jurnal memastikan semua 18 klarifikasi versi baru menanyakan bagian 
 
 Pada pengulangan 40 soal pengembangan, klarifikasi naik dari 9/12 menjadi 12/12 dan jawaban numerik benar naik dari 101/105 menjadi 104/105. Jumlah tabel benar yang hanya disertai pesan pengganti turun dari 53/101 menjadi 0/104. Narasi menyebut nilai rujukan pada semua 69 hasil benar yang meminta satu bilangan bulat. Satu permintaan peringkat pelanggan yang sudah jelas justru mendapat pertanyaan balik. [Run pengembangan setelah perbaikan](../evals/runs/views-dev-after.md)
 
+## Total piutang dan peringkat yang periodenya sudah jelas
+
+Jurnal lama menunjukkan dua penyebab. Untuk saldo piutang kafe, dua dari tiga kueri mengelompokkan saldo per pelanggan. Untuk peringkat bruto Februari 2025, satu kueri sudah memfilter bulan dengan benar tetapi perencana mengosongkan kolom `period`. Aplikasi lalu meminta pengguna menyebutkan periodenya lagi.
+
+Perencana kini menyatakan bentuk hasil yang diminta sebelum menyusun SQL. Untuk satu total, aplikasi memeriksa jumlah kolom dan baris sebelum menyusun narasi. Jika kueri memecah hasil, perencana mendapat kesempatan untuk memperbaikinya dengan filter yang sama. Saat kutipan periode hilang atau tidak cocok tetapi pertanyaan atau klarifikasi memuat periode yang dapat dikenali, aplikasi meminta perencana memeriksa kembali periode dan SQL. Kedua perbaikan memakai batas percobaan ulang yang sudah berlaku.
+
+Sebelum mengubah agen, kami membekukan 12 soal baru beserta SQL rujukannya. Perhitungan Python atas data sumber memverifikasi rujukan, termasuk peringkat dan urutannya. Setiap versi memakai model dan tanggal acuan yang sama dalam mode `views`, dengan tiga pengulangan per soal. [Soal dan rujukan](../evals/balance_ranking_questions.yaml)
+
+| Ukuran | Sebelum | Sesudah |
+| --- | ---: | ---: |
+| Satu nilai total piutang yang benar | 8/12 | 12/12 |
+| Rincian piutang per pelanggan yang benar | 6/6 | 6/6 |
+| Peringkat transaksi jelas dijawab langsung dengan benar | 12/12 | 12/12 |
+| Peringkat ambigu diklarifikasi dan hasil akhirnya benar | 6/6 | 6/6 |
+
+Kegagalan klarifikasi peringkat tidak muncul pada versi lama di soal baru. Tes regresi memutar ulang kondisi yang menyebabkannya, dengan kutipan periode kosong dan bulan yang jelas di pertanyaan atau balasan pengguna. Dalam pengujian ulang dua soal asli dengan model aktif, seluruh enam jawaban langsung cocok dengan rujukan. [Laporan sebelum](../evals/runs/balance-ranking-before.md) · [Laporan sesudah](../evals/runs/balance-ranking-after.md) · [Jurnal soal asli](../evals/results/runs/20261207T154227816223Z-balance-ranking-originals.jsonl)
+
 ## Contoh dari dua run pengembangan
 
 “Berapa penjualan neto Mei 2025 yang menjadi pendapatan kafe sebelum PPN?” Rujukan untuk pertanyaan ini adalah **Rp20.941.450**. Menambahkan PPN akan menghasilkan Rp23.245.030. Angka kedua adalah tafsiran keliru yang didaftarkan sebelum run.

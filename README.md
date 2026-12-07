@@ -48,6 +48,12 @@ Semua soal tambahan meminta satu bilangan bulat. Dalam dua percobaan yang masih 
 
 Pada set pengembangan yang sama dengan pengukuran awal, klarifikasi naik dari 9/12 (75%) menjadi 12/12. Dari 104 tabel yang benar, seluruhnya disertai jawaban selain pesan pengganti. Agen bertanya balik pada satu dari 93 percobaan dengan soal jelas. [Run pengembangan setelah perbaikan](evals/runs/views-dev-after.md)
 
+### Total piutang dan peringkat
+
+Pada 12 soal baru dengan tiga pengulangan, jawaban numerik meningkat dari 32/36 menjadi 36/36. Keempat kesalahan awal terjadi pada total piutang yang dipecah per pelanggan. Rincian piutang yang memang diminta tetap benar pada 6/6 percobaan. Kedua versi menjawab semua 12 peringkat yang sudah jelas secara langsung dan meminta klarifikasi pada 6/6 percobaan yang ambigu. [Laporan sebelum](evals/runs/balance-ranking-before.md) · [Laporan sesudah](evals/runs/balance-ranking-after.md)
+
+Dua pertanyaan asli yang pernah gagal juga diuji kembali. Ketiga jawaban saldo piutang kafe menghasilkan satu total Rp123.263.558. Ketiga jawaban peringkat bruto Februari 2025 menampilkan tiga pelanggan beserta nilainya dalam urutan yang benar pada giliran pertama. [Jurnal enam percobaan](evals/results/runs/20261207T154227816223Z-balance-ranking-originals.jsonl)
+
 ## Cara kerja
 
 ```mermaid
