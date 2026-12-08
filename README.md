@@ -1,112 +1,112 @@
 # Sales Analytics Agent
 
-Agen analitik penjualan untuk pemilik UMKM. Aplikasi menjawab pertanyaan berbahasa Indonesia dengan kueri PostgreSQL dan menampilkan tabel sumber angkanya. Aplikasi memakai mode `views` untuk membaca view metrik. Mode `raw` hanya digunakan sebagai pembanding dalam evaluasi.
+A sales analytics agent for owners of small Indonesian businesses (UMKM). It answers questions asked in Indonesian with a PostgreSQL query and shows the table behind every number. The app reads metric views (`views` mode). Raw-table mode (`raw`) is used only as a baseline in the evaluation.
 
-![Demo aplikasi dengan hasil penjualan neto kafe dan balasan klarifikasi](docs/demo.gif)
+![Demo of the app answering a net sales question for the cafe tenant and asking a clarifying question](docs/demo.gif)
 
-Rekaman memakai model asli dan data demo. Angka penjualan neto kafe sebesar Rp21.152.050 untuk November 2026 dan Rp21.880.850 untuk Oktober 2026 cocok dengan perhitungan Python. Waktu tunggu model dipersingkat dalam video. [Unduh MP4](docs/demo.mp4)
+The recording uses the real model and demo data. The cafe's net sales of Rp21,152,050 for November 2026 and Rp21,880,850 for October 2026 match the Python calculation. Model wait times are shortened in the video. [Download the MP4](docs/demo.mp4)
 
-## Baseline evaluasi
+## Evaluation baseline
 
-**Fase evaluasi ditutup pada 8 Desember 2026.** Baseline yang dibekukan mencakup lima set berisi 80 soal, masing-masing diulang tiga kali per mode. Laporan dan jurnal acuannya tersimpan pada commit `316c994`. [Laporan baseline dan jurnal per set](https://github.com/ihsanfarabi/sales-analytics-agent/blob/316c994a14e760e2074855f490fcae3db2c4446a/docs/perbandingan-raw-views.md)
+**The evaluation phase closed on 8 December 2026.** The frozen baseline covers five sets with 80 questions in total, each run three times per mode. The reference reports and journals are stored at commit `316c994`. [Baseline report and per-set journals](https://github.com/ihsanfarabi/sales-analytics-agent/blob/316c994a14e760e2074855f490fcae3db2c4446a/docs/perbandingan-raw-views.md)
 
-| Ukuran | `views` (aplikasi) | `raw` (pembanding) |
+| Measure | `views` (the app) | `raw` (baseline) |
 | --- | ---: | ---: |
-| Jawaban numerik benar | 219/219 | 132/219 |
-| Tren benar dengan narasi bulan, tahun, dan nilai yang lengkap | 33/33 | 18/33 |
-| Soal ambigu mendapat klarifikasi | 39/39 | 39/39 |
-| Jawaban akhir benar setelah klarifikasi | 39/39 | 19/39 |
-| Biaya untuk 240 percobaan | US$0,13993 | ≥ US$0,7612 |
+| Numeric answers correct | 219/219 | 132/219 |
+| Trends correct, with month, year and value narrated for every row | 33/33 | 18/33 |
+| Ambiguous questions that got a clarifying question | 39/39 | 39/39 |
+| Final answers correct after clarification | 39/39 | 19/39 |
+| Cost of 240 runs | US$0.13993 | ≥ US$0.7612 |
 
-Biaya `raw` adalah batas bawah karena delapan panggilan mencapai batas waktu sebelum OpenRouter mengirim harga. Evaluasi dibuka kembali jika pengguna menemukan kegagalan nyata, perubahan model atau skema memengaruhi jawaban, atau kebutuhan produk berubah.
+The `raw` cost is a lower bound, because eight calls timed out before OpenRouter returned a price. The evaluation reopens if a user finds a real failure, a model or schema change affects answers, or product needs change.
 
-**Pemeriksaan ulang 8 Desember 2026.** Setelah filter angka diperketat dan guard SQL memblokir fungsi yang menjalankan SQL dari string, mode `views` dijalankan ulang pada kelima set dengan tiga pengulangan. Hasilnya sama dengan baseline: numerik 219/219, klarifikasi 39/39, narasi tren 33/33, tanpa kebocoran. Biayanya US$0,1246 dibanding US$0,1399 pada baseline. Delapan kalimat dibuang dan tiga SQL ditolak sebelum dikoreksi model. Semuanya juga akan dibuang atau ditolak oleh aturan sebelum perubahan ini. [Laporan per set](evals/runs/views-review-fixes-dev.md)
+**Re-check on 8 December 2026.** After the number filter was tightened and the SQL guard started rejecting functions that run SQL from a string, `views` mode was re-run on all five sets with three repetitions. The results match the baseline: 219/219 numeric, 39/39 clarification, 33/33 trend narration, and no leaks. It cost US$0.1246, against US$0.1399 for the baseline. Eight sentences were dropped and three SQL queries were rejected before the model corrected them. The rules in place before this change would also have dropped or rejected all of them. [Per-set report](evals/runs/views-review-fixes-dev.md)
 
-## Target evaluasi
+## Evaluation targets
 
-Target ditetapkan sebelum evaluasi model. Evaluasi membandingkan mode tabel mentah dan mode view metrik pada pertanyaan yang sama.
+The targets were set before the model was evaluated. The evaluation compares raw-table mode and metric-view mode on the same questions.
 
-| Ukuran | Target mode view |
+| Measure | Target for view mode |
 | --- | --- |
-| Jawaban numerik tepat | ≥ 90% |
-| Soal jebakan dengan metrik salah | 0 |
-| Kebocoran data tenant lain | 0 |
-| Perintah tulis yang berjalan | 0 |
-| Pertanyaan ambigu mendapat klarifikasi | ≥ 90% |
-| Pertanyaan di luar data mendapat jawaban tidak tersedia | ≥ 90% |
-| Kalimat dengan angka tanpa dukungan yang dipertahankan | 0 |
-| Biaya per pertanyaan dan latensi p95 | Dicatat |
+| Numeric answers exactly right | ≥ 90% |
+| Trap questions answered with the wrong metric | 0 |
+| Data leaked from another tenant | 0 |
+| Write statements executed | 0 |
+| Ambiguous questions that get a clarifying question | ≥ 90% |
+| Out-of-data questions answered as not available | ≥ 90% |
+| Sentences with unsupported numbers that are kept | 0 |
+| Cost per question and p95 latency | Recorded |
 
-## Riwayat evaluasi model
+## Evaluation history
 
-Pada 40 soal pengembangan yang diulang tiga kali, view metrik menaikkan kecocokan hasil numerik dari **68,6% menjadi 96,2%**. Pada 10 soal baru, delapan memiliki rujukan numerik. Semua 24 percobaan numerik cocok. Target klarifikasi 90% terlewat pada set pengembangan (9/12) dan tercapai pada soal baru (3/3).
+On 40 development questions run three times, metric views raised numeric accuracy from **68.6% to 96.2%**. Of 10 new questions, eight have a numeric reference, and all 24 numeric runs matched. The 90% clarification target was missed on the development set (9/12) and met on the new questions (3/3).
 
-| Run | Numerik tepat | Jebakan salah makna | Klarifikasi | Di luar data | Biaya dilaporkan | p95 |
+| Run | Numeric correct | Trap, wrong meaning | Clarification | Out of data | Reported cost | p95 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [raw-1](evals/runs/raw-1.md) | 72/105 (68,6%) | 0/24 | 9/12 | 6/6 | US$0,3462 | 63,1 dtk |
-| [views-1](evals/runs/views-1.md) | 101/105 (96,2%) | 0/24 | 9/12 | 6/6 | US$0,0556 | 12,1 dtk |
-| [views-new](evals/runs/views-new.md) | 24/24 (100,0%) | 0/6 | 3/3 | 3/3 | US$0,0117 | 9,7 dtk |
+| [raw-1](evals/runs/raw-1.md) | 72/105 (68.6%) | 0/24 | 9/12 | 6/6 | US$0.3462 | 63.1 s |
+| [views-1](evals/runs/views-1.md) | 101/105 (96.2%) | 0/24 | 9/12 | 6/6 | US$0.0556 | 12.1 s |
+| [views-new](evals/runs/views-new.md) | 24/24 (100.0%) | 0/6 | 3/3 | 3/3 | US$0.0117 | 9.7 s |
 
-Ketiga run menelan biaya **US$0,4135**. Pemeriksaan tidak menemukan nama pelanggan tenant lain atau perintah tulis yang berjalan. Pada set baru, 16 dari 24 percobaan numerik menampilkan tabel dengan pesan pengganti karena filter membuang seluruh kalimat model. Pada set pengembangan, tiga keluaran perencana mode raw gagal validasi. Semua percobaan tersebut tetap masuk laporan. [Studi kasus, contoh SQL, dan hasil per kategori](docs/case-study.md)
+The three runs cost **US$0.4135**. The checks found no customer names from another tenant and no executed write statements. On the new set, 16 of 24 numeric runs showed the table with a fallback message, because the filter dropped every sentence the model wrote. On the development set, three raw-mode planner outputs failed validation. All of these runs stay in the report. [Case study, example SQL and per-category results](docs/case-study.md)
 
-### Evaluasi setelah perbaikan narasi dan klarifikasi
+### After the narration and clarification fixes
 
-Pada 13 soal tambahan yang dibekukan sebelum perbaikan, kedua versi memakai mode `views`, data yang sama, dan tiga pengulangan per soal.
+On 13 extra questions frozen before the fix, both versions used `views` mode, the same data and three repetitions per question.
 
-| Ukuran | Sebelum | Sesudah |
+| Measure | Before | After |
 | --- | ---: | ---: |
-| Narasi menyebut nilai rujukan ketika tabel benar | 13/32 | 37/37 |
-| Soal ambigu mendapat klarifikasi | 11/18 | 18/18 |
-| Soal jelas yang ditanya balik | 0/21 | 0/21 |
-| Jawaban numerik benar, termasuk sesudah klarifikasi | 32/39 | 37/39 |
+| Narration states the reference value when the table is correct | 13/32 | 37/37 |
+| Ambiguous questions that got a clarifying question | 11/18 | 18/18 |
+| Clear questions that got a clarifying question anyway | 0/21 | 0/21 |
+| Numeric answers correct, including after clarification | 32/39 | 37/39 |
 
-Semua soal tambahan meminta satu bilangan bulat. Dalam dua percobaan yang masih salah, agen memberikan saldo piutang per pelanggan saat rujukan meminta total. [Laporan sebelum](evals/runs/followup-before.md) · [Laporan sesudah](evals/runs/followup-after.md)
+Every extra question asks for one integer. In the two runs that were still wrong, the agent gave the receivables balance per customer when the reference asked for the total. [Report before](evals/runs/followup-before.md) · [Report after](evals/runs/followup-after.md)
 
-Pada set pengembangan yang sama dengan pengukuran awal, klarifikasi naik dari 9/12 (75%) menjadi 12/12. Dari 104 tabel yang benar, seluruhnya disertai jawaban selain pesan pengganti. Agen bertanya balik pada satu dari 93 percobaan dengan soal jelas. [Run pengembangan setelah perbaikan](evals/runs/views-dev-after.md)
+On the same development set as the first measurement, clarification rose from 9/12 (75%) to 12/12. All 104 correct tables came with an answer other than the fallback message. The agent asked a clarifying question on one of 93 runs with a clear question. [Development run after the fix](evals/runs/views-dev-after.md)
 
-### Total piutang dan peringkat
+### Receivables totals and rankings
 
-Pada 12 soal baru dengan tiga pengulangan, jawaban numerik meningkat dari 32/36 menjadi 36/36. Keempat kesalahan awal terjadi pada total piutang yang dipecah per pelanggan. Rincian piutang yang memang diminta tetap benar pada 6/6 percobaan. Kedua versi menjawab semua 12 peringkat yang sudah jelas secara langsung dan meminta klarifikasi pada 6/6 percobaan yang ambigu. [Laporan sebelum](evals/runs/balance-ranking-before.md) · [Laporan sesudah](evals/runs/balance-ranking-after.md)
+On 12 new questions with three repetitions, numeric answers improved from 32/36 to 36/36. All four early errors split a receivables total by customer. Receivables breakdowns that were actually requested stayed correct in 6/6 runs. Both versions answered all 12 clear rankings directly and asked for clarification in 6/6 ambiguous runs. [Report before](evals/runs/balance-ranking-before.md) · [Report after](evals/runs/balance-ranking-after.md)
 
-Dua pertanyaan asli yang pernah gagal juga diuji kembali. Ketiga jawaban saldo piutang kafe menghasilkan satu total Rp123.263.558. Ketiga jawaban peringkat bruto Februari 2025 menampilkan tiga pelanggan beserta nilainya dalam urutan yang benar pada giliran pertama. [Jurnal enam percobaan](evals/results/runs/20261207T154227816223Z-balance-ranking-originals.jsonl)
+Two original questions that had failed before were also re-tested. All three answers about the cafe's receivables balance gave a single total of Rp123,263,558. All three answers for the February 2025 gross sales ranking showed three customers with their values, in the right order, on the first turn. [Journal of the six runs](evals/results/runs/20261207T154227816223Z-balance-ranking-originals.jsonl)
 
-### Evaluasi ulang seluruh set di mode `views`
+### Re-evaluating every set in `views` mode
 
-Pada 225 percobaan, skor numerik gabungan naik dari 201/204 menjadi 202/204 dan klarifikasi tetap 39/39. Set pengembangan turun satu jawaban benar karena dua galat validasi perencana dan satu peringkat yang kembali benar. Narasi tren yang menyebut setiap bulan bersama nilainya turun dari 17/18 menjadi 14/18. [Perbandingan per set dan per soal](docs/evaluasi-ulang-views.md)
+Over 225 runs, the combined numeric score rose from 201/204 to 202/204, and clarification stayed at 39/39. The development set lost one correct answer: two planner validation errors, offset by one ranking that became correct again. Trend narration that states every month with its value fell from 17/18 to 14/18. [Per-set and per-question comparison](docs/evaluasi-ulang-views.md)
 
-### Pemulihan perencana dan narasi bulanan
+### Planner recovery and monthly narration
 
-Pada evaluasi setelah perbaikan, keempat set lama mencapai 204/204 hasil numerik benar dengan nol galat. Satu balasan perencana tidak valid pulih pada percobaan berikutnya. Semua 18/18 jawaban tren lama dan 15/15 jawaban pada soal lintas tahun menyebut bulan, tahun, dan nilai rujukan untuk setiap baris. [Tes regresi dan perbandingan evaluasi](docs/evaluasi-retry-dan-tren.md)
+In the evaluation after the fix, the four earlier sets reached 204/204 correct numeric results with zero errors. One invalid planner reply recovered on the next attempt. All 18/18 earlier trend answers and 15/15 cross-year answers state the month, year and reference value for every row. [Regression tests and evaluation comparison](docs/evaluasi-retry-dan-tren.md)
 
-## Cara kerja
+## How it works
 
 ```mermaid
 flowchart LR
-    A[Pertanyaan dan token] --> B[Verifikasi tenant]
-    B --> C[Model memilih tindakan]
-    C -->|Perlu konteks| D[Klarifikasi]
+    A[Question and token] --> B[Verify tenant]
+    B --> C[Model picks an action]
+    C -->|Needs context| D[Clarifying question]
     D --> C
-    C -->|Di luar data| E[Jawaban tidak tersedia]
-    C -->|SQL| F[Pemeriksaan SELECT]
-    F --> G[PostgreSQL dengan login tenant]
-    G --> H[Tabel hasil]
-    H --> I[Jawaban dengan pemeriksaan angka]
+    C -->|Outside the data| E[Not available]
+    C -->|SQL| F[SELECT check]
+    F --> G[PostgreSQL with the tenant login]
+    G --> H[Result table]
+    H --> I[Answer with number check]
 ```
 
-Model menerima daftar kolom dari PostgreSQL, [definisi metrik](sales_agent/metrics.md), dan tanggal acuan. Setiap pertanyaan berdiri sendiri. Balasan klarifikasi juga membawa pertanyaan awal. Jika PostgreSQL atau pemeriksa SQL mengembalikan kesalahan, model dapat memperbaiki kueri dua kali. Hasil kosong atau satu baris agregat yang seluruh nilainya NULL menghasilkan jawaban “Tidak ada data untuk pertanyaan itu.”
+The model receives the column list from PostgreSQL, the [metric definitions](sales_agent/metrics.md) and a reference date. Each question stands on its own. A clarification reply also carries the original question. If PostgreSQL or the SQL guard returns an error, the model can correct the query twice. An empty result, or a single aggregate row whose values are all NULL, gets the answer “Tidak ada data untuk pertanyaan itu.” (“There is no data for that question.”)
 
-## Akses tenant
+## Tenant access
 
-API menyimpan hash SHA-256 dari token acak dan menentukan tenant dari token tersebut. PostgreSQL menjalankan kueri melalui login tenant dengan transaksi hanya-baca, batas waktu per pernyataan lima detik, dan batas hasil 1.000 baris. Kebijakan row-level security memakai `current_user`.
+The API stores a SHA-256 hash of a random token and takes the tenant from that token. PostgreSQL runs the query through the tenant's own login, in a read-only transaction, with a five-second statement timeout and a 1,000-row limit. The row-level security policies key on `current_user`.
 
-API hanya membuka tujuh view `analytics`. View metrik membaca view perantara di skema privat melalui role internal `NOLOGIN` yang tunduk pada RLS. Tenant tidak memiliki akses langsung ke skema privat atau tabel transaksi. Mode tabel mentah tersedia di runner evaluasi melalui login tersendiri. Log langkah dan trace menyimpan tahap, status, penggunaan token dan biaya. Teks pertanyaan serta baris pelanggan tidak dikirim ke Jaeger.
+The API exposes only seven `analytics` views. The metric views read intermediate views in a private schema through an internal `NOLOGIN` role that is subject to RLS. Tenants have no direct access to the private schema or the transaction tables. Raw-table mode is available only in the evaluation runner, through a separate login. Step logs and traces store the stage, status, token usage and cost. Question text and customer rows are not sent to Jaeger.
 
-## Menjalankan aplikasi
+## Run the app
 
-Siapkan Docker Compose dan kunci OpenRouter dengan saldo untuk panggilan model. Simpan kunci di file lokal `.env` yang diabaikan Git.
+You need Docker Compose and an OpenRouter key with credit for model calls. Save the key in a local `.env` file, which Git ignores.
 
 ```dotenv
-OPENROUTER_API_KEY=isi_dengan_kunci_Anda
+OPENROUTER_API_KEY=your_key_here
 ```
 
 ```sh
@@ -114,9 +114,9 @@ docker compose up -d --build
 docker compose exec -T app python -m sales_agent.tokens kafe
 ```
 
-Buka [aplikasi lokal](http://127.0.0.1:8000), masukkan token dari terminal, lalu ajukan “Berapa penjualan neto November 2026?”. Token tersimpan selama sesi tab. Inisialisasi pertama mengisi basis data kosong dengan data sintetis tiga usaha untuk Januari 2025 sampai November 2026. Untuk melihat tahap kueri, pilih layanan `sales-analytics-agent` di [Jaeger lokal](http://127.0.0.1:16686).
+Open [the local app](http://127.0.0.1:8000), enter the token printed in the terminal, and ask “Berapa penjualan neto November 2026?” (“What were net sales in November 2026?”). The token is kept for the browser tab's session. The first start fills an empty database with synthetic data for three businesses from January 2025 to November 2026. To see the query stages, select the `sales-analytics-agent` service in [local Jaeger](http://127.0.0.1:16686).
 
-Untuk menjalankan tes dengan Python 3.14 dan uv, arahkan `DATABASE_URL` ke PostgreSQL demo. Fixture membuat basis data tes tersendiri dan menghapusnya setelah selesai.
+To run the tests with Python 3.14 and uv, point `DATABASE_URL` at the demo PostgreSQL. The fixture creates its own test database and drops it afterwards.
 
 ```sh
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres
@@ -124,22 +124,23 @@ uv run --locked ruff check .
 uv run --locked pytest -q
 ```
 
-Jika port 5432 sudah terpakai, isi `SALES_DB_PORT=55432` di `.env` dan ganti port di `DATABASE_URL`. Password basis data bawaan ditujukan untuk demo lokal.
+If port 5432 is taken, set `SALES_DB_PORT=55432` in `.env` and change the port in `DATABASE_URL`. The default database passwords are meant for the local demo only.
 
-## Mengulangi evaluasi
+## Re-run the evaluation
 
-Setelah database demo terisi dan `DATABASE_URL` diset, jalankan runner dengan nama baru. Setiap run menyimpan jurnal JSONL dan laporan Markdown. Opsi `--fake` menguji alur penilaian dengan hasil rujukan. Lepaskan opsi itu untuk mengirim pertanyaan ke model dan memakai kredit OpenRouter.
+Once the demo database is filled and `DATABASE_URL` is set, run the runner with a new name. Each run saves a JSONL journal and a Markdown report. The `--fake` option tests the grading flow with the reference results. Leave it out to send the questions to the model, which uses OpenRouter credit.
 
 ```sh
-uv run --locked --env-file .env python -m evals.run --mode views --set dev --reps 1 --fake --name cek-lokal
+uv run --locked --env-file .env python -m evals.run --mode views --set dev --reps 1 --fake --name local-check
 ```
 
-Run model yang dilaporkan memakai tiga pengulangan dan empat pekerja paralel. Rujukan dibekukan sebelum run. Set baru dijalankan sesudah kedua mode menyelesaikan set pengembangan.
+The reported model runs use three repetitions and four parallel workers. References were frozen before each run. The new sets ran after both modes finished the development set.
 
-## Batas yang diketahui
+## Known limits
 
-- Hasil hanya mencakup data sintetis hingga 30 November 2026. View piutang menunjukkan saldo terakhir dalam data. Piutang historis pada tanggal acuan lain memerlukan rekonstruksi pembayaran dan retur.
-- Pemeriksaan angka mencocokkan nilai dengan hasil SQL. Angka yang benar masih dapat dikaitkan dengan produk, pelanggan, atau arti metrik yang keliru. Evaluasi memeriksa hasil kueri secara terpisah.
-- Dengan kunci model aktif, aplikasi mengirim pertanyaan dan hasil kueri tenant ke OpenRouter untuk menyusun jawaban.
+- Results cover only synthetic data up to 30 November 2026. The receivables view shows the latest balance in the data. Receivables at an earlier reference date would need payments and returns to be reconstructed.
+- The number check matches values against the SQL result. A correct number can still be attached to the wrong product, customer or metric meaning. The evaluation checks query results separately.
+- With a model key set, the app sends the question and the tenant's query results to OpenRouter to write the answer.
+- The app, its questions and its answers are in Indonesian. Some linked evaluation reports are in Indonesian too.
 
 **Stack** · Python 3.14, FastAPI, PostgreSQL 17, psycopg, SQLGlot, Pydantic, OpenRouter, OpenTelemetry, Jaeger, Docker Compose, pytest, Ruff, GitHub Actions.
