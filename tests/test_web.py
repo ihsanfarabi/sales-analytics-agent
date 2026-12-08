@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sales_agent.model import Answer, FakeModel, Plan
 from sales_agent.seed import seed_if_empty
 from sales_agent.synth import Dataset, load, truth
-from sales_agent.tokens import issue, verify
+from sales_agent.tokens import issue, revoke_all, verify
 from sales_agent.web import create_app
 
 TODAY = date(2026, 12, 3)
@@ -153,3 +153,39 @@ def test_page_loads_without_model_key(monkeypatch):
         response = client.get("/")
     assert response.status_code == 200
     assert '<html lang="id">' in response.text
+
+
+def test_expired_token_is_rejected(db):
+    token = issue("kafe", days=1)
+    assert verify(token) == "kafe"
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    with psycopg.connect(db) as admin:
+        admin.execute("UPDATE app.tokens SET expires_at = now() - interval '1 second' WHERE token_hash = %s", (digest,))
+    assert verify(token) is None
+    with TestClient(create_app(FakeModel([], []))) as client:
+        response = client.post("/api/ask", headers={"Authorization": f"Bearer {token}"}, json={"question": QUESTION})
+    assert response.status_code == 401
+
+
+def test_new_token_expires_after_requested_days(db):
+    token = issue("kafe", days=7)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    with psycopg.connect(db) as admin:
+        days = admin.execute(
+            "SELECT extract(epoch FROM expires_at - now()) / 86400 FROM app.tokens WHERE token_hash = %s", (digest,)
+        ).fetchone()[0]
+    assert 6.99 < days <= 7
+
+
+@pytest.mark.parametrize("days", [0, 366])
+def test_token_lifetime_is_bounded(db, days):
+    with pytest.raises(ValueError):
+        issue("kafe", days=days)
+
+
+def test_revoke_all_only_affects_one_tenant(db):
+    kafe = [issue("kafe"), issue("kafe")]
+    other = issue("bangunan")
+    assert revoke_all("kafe") >= 2
+    assert [verify(token) for token in kafe] == [None, None]
+    assert verify(other) == "bangunan"
