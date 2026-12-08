@@ -62,6 +62,10 @@ Pada 225 percobaan, skor numerik gabungan naik dari 201/204 menjadi 202/204 dan 
 
 Pada evaluasi setelah perbaikan, keempat set lama mencapai 204/204 hasil numerik benar dengan nol galat. Satu balasan perencana tidak valid pulih pada percobaan berikutnya. Semua 18/18 jawaban tren lama dan 15/15 jawaban pada soal lintas tahun menyebut bulan, tahun, dan nilai rujukan untuk setiap baris. [Tes regresi dan perbandingan evaluasi](docs/evaluasi-retry-dan-tren.md)
 
+### Perbandingan raw dan views pada kelima set
+
+Pada 80 soal yang diulang tiga kali, mode `raw` menjawab benar 132/219 percobaan numerik dan mode `views` benar 219/219. Narasi tren lengkap dengan tabel yang benar tercapai pada 18/33 percobaan `raw` dan 33/33 percobaan `views`. Kedua mode meminta klarifikasi pada 39/39 soal ambigu. Biaya `raw` sedikitnya US$0,7612 dan biaya `views` US$0,13993. Delapan panggilan `raw` mencapai batas waktu sebelum harga tersedia. [Perbandingan per set dan pemeriksaan penyebab](docs/perbandingan-raw-views.md)
+
 ## Cara kerja
 
 ```mermaid
