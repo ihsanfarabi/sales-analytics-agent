@@ -1,16 +1,16 @@
 [project]
 name = "sales-analytics-agent"
 version = "0.1.0"
-description = "Agen analitik penjualan untuk UMKM"
+description = "A sales analytics agent for Indonesian small businesses"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi", "httpx", "opentelemetry-exporter-otlp-proto-http",
-    "opentelemetry-sdk", "psycopg[binary]>=3.2,<4", "pydantic>=2",
-    "pyyaml", "sqlglot", "uvicorn",
+    "fastapi>=0.165.2", "httpx>=0.29.0", "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "opentelemetry-sdk>=1.46.1", "psycopg[binary]>=3.2,<4", "pydantic>=2",
+    "pyyaml>=6.0.4", "sqlglot>=30.38.0", "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = ["pytest>=9.2.0", "ruff>=0.17.6"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
