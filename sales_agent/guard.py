@@ -32,18 +32,26 @@ ALLOWED: dict[Mode, frozenset[str]] = {
         }
     ),
 }
-_BLOCKED_PREFIXES = ("pg_", "dblink", "lo_")
-_BLOCKED_FUNCTIONS = {
-    "current_setting",
-    "set_config",
-    "ts_stat",
-    "ts_rewrite",
-    "current_version",
-    "inet_server_addr",
-    "inet_server_port",
-    "inet_client_addr",
-    "inet_client_port",
-}
+# Nama mengikuti SQLGlot: date_trunc menjadi timestamp_trunc, to_char menjadi time_to_str, dan seterusnya.
+# Fungsi di luar daftar ini ditolak, termasuk yang menjalankan SQL dari string seperti query_to_xml.
+ALLOWED_FUNCTIONS = frozenset(
+    {
+        # Ekspresi yang diurai SQLGlot sebagai fungsi.
+        *("and", "or", "case", "if", "cast", "coalesce", "nullif", "greatest", "least", "exists", "extract"),
+        # Agregat.
+        *("sum", "count", "avg", "min", "max", "stddev", "group_concat", "grouping", "percentile_cont"),
+        # Angka.
+        *("round", "abs", "ceil", "floor", "trunc", "power", "sign"),
+        # Teks.
+        *("lower", "upper", "trim", "length", "substring", "replace", "concat", "left", "right", "initcap"),
+        *("str_position", "split_part"),
+        # Tanggal.
+        *("timestamp_trunc", "current_date", "current_timestamp", "date_from_parts", "time_to_str", "str_to_date"),
+        *("age", "exploding_generate_series"),
+        # Window.
+        *("row_number", "rank", "dense_rank", "lag", "lead", "ntile", "percent_rank", "first_value", "last_value"),
+    }
+)
 _FENCE = re.compile(r"```(?:sql)?[ \t]*\r?\n(.*?)\r?\n[ \t]*```", re.IGNORECASE | re.DOTALL)
 
 
@@ -83,8 +91,7 @@ def check_sql(sql: str, mode: Mode) -> str:
 
         for function in tree.find_all(exp.Func):
             name = (function.name if isinstance(function, exp.Anonymous) else function.sql_name()).lower()
-            # Fungsi *_to_xml, ts_stat, dan ts_rewrite menjalankan SQL di dalam string dan melewati daftar sumber.
-            if name.startswith(_BLOCKED_PREFIXES) or "_to_xml" in name or name in _BLOCKED_FUNCTIONS:
+            if name not in ALLOWED_FUNCTIONS:
                 raise Rejected(f"Fungsi {name} tidak diizinkan.")
 
         for scope in traverse_scope(tree):

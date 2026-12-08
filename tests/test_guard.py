@@ -15,6 +15,11 @@ from sales_agent.guard import ALLOWED, Rejected, check_sql
         ("raw", "with X as (select id from products) select * from x"),
         ("raw", "select id from products union all select id from customers"),
         ("raw", "select 'a;b' as label"),
+        (
+            "views",
+            "select date_trunc('month', tanggal)::date as bulan, round(sum(bruto) / nullif(count(*), 0), 2), "
+            "rank() over (order by sum(bruto) desc) from analytics.penjualan group by 1",
+        ),
     ],
 )
 def test_accepts_query(mode, query):
@@ -95,6 +100,8 @@ def test_rejects_unlisted_source(mode, query):
         "select ts_rewrite('a'::tsquery, 'select * from public.customers')",
         "select dblink_exec('x', 'y')",
         "select lo_get(1)",
+        "select xpath('/a', '<a/>')",
+        "select current_user_function_not_listed()",
     ],
 )
 def test_rejects_invalid_or_prohibited_sql(mode, query):
