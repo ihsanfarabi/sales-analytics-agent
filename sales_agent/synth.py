@@ -1,4 +1,4 @@
-"""Data penjualan demo dan perhitungan rujukan dalam rupiah."""
+"""Demo sales data and reference calculations in rupiah."""
 
 import calendar
 import random
@@ -194,7 +194,7 @@ def generate(seed: int = 7) -> Dataset:
 
 
 def load(admin: psycopg.Connection, data: Dataset) -> None:
-    """Ganti tujuh tabel data demo dalam satu transaksi. Pertahankan tenant dan data aplikasi."""
+    """Replace seven demo tables in one transaction and preserve tenant and application data."""
     tables = [sql.Identifier("public", f.name) for f in fields(data)]
     with admin.transaction(), admin.cursor() as cur:
         cur.execute(sql.SQL("TRUNCATE {}").format(sql.SQL(", ").join(tables)))
@@ -205,7 +205,7 @@ def load(admin: psycopg.Connection, data: Dataset) -> None:
                 with cur.copy(sql.SQL("COPY {} ({}) FROM STDIN").format(table, columns)) as writer:
                     for row in rows:
                         writer.write_row(row)
-        # Perbarui estimasi jumlah baris sebelum kueri tenant pertama.
+        # Update row count estimates before the first tenant query.
         cur.execute(sql.SQL("ANALYZE {}").format(sql.SQL(", ").join(tables)))
 
 
@@ -221,7 +221,7 @@ class Truth:
 
 
 def truth(data: Dataset) -> Truth:
-    """Hitung penjualan, PPN, dan saldo faktur posted dari baris sumber."""
+    """Calculate sales, VAT and posted invoice balances from the source rows."""
     posted = {i.id: i for i in data.invoices if i.status == "posted"}
     sales_month = {i.id: (TENANTS[i.tenant_id - 1], i.issue_date.replace(day=1)) for i in posted.values()}
     bruto, neto, ppn, balance = Counter(), Counter(), Counter(), Counter()

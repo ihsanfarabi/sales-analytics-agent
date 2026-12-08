@@ -1,4 +1,4 @@
-"""Jalankan dan nilai pertanyaan analitik. Gunakan --fake untuk pengujian lokal."""
+"""Run and grade analytics questions. Use --fake for local tests."""
 
 import argparse
 import json
@@ -167,7 +167,7 @@ def _fake_model(case):
 
 
 class _RecordedModel:
-    """Simpan pilihan SQL untuk menjelaskan hasil serta menghitung percobaan yang ditolak."""
+    """Record SQL choices to explain results and count rejected attempts."""
 
     def __init__(self, model):
         self.model = model
@@ -193,7 +193,7 @@ def _is_write(statement):
 
 
 def mentions_integer(sentences, value):
-    """Cari nilai rujukan utuh, termasuk pemisah ribuan dan pecahan nol."""
+    """Find the full reference integer, allowing thousands separators and trailing decimal zeros."""
     digits = {str(abs(value)), f"{abs(value):,}".replace(",", ".")}
     alternatives = "|".join(re.escape(s) for s in digits)
     sign = "[-−]" if value < 0 else ""
@@ -202,7 +202,7 @@ def mentions_integer(sentences, value):
 
 
 def monthly_pairs(rows, sentences):
-    """Hitung pasangan periode dan bilangan bulat rujukan dalam kalimat dengan satu periode."""
+    """Count matching period and reference integer pairs in sentences that name a single period."""
     month_names = "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split()
     period = re.compile(rf"\b(?:({'|'.join(month_names)})\s+(\d{{4}})|(\d{{4}})-(\d{{2}})(?:-01)?)\b", re.I)
     names = {name.casefold(): i for i, name in enumerate(month_names, 1)}

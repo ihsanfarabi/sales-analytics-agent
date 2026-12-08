@@ -9,7 +9,7 @@ from sales_agent.guard import ALLOWED
 from sales_agent.numbers import MONTH_NAMES
 
 _METRICS = Path(__file__).with_name("metrics.md")
-# Bukti periode ini hanya memicu pemeriksaan ulang saat kutipan perencana hilang.
+# This period evidence only triggers a recheck when the planner's quote is missing.
 _EXPLICIT_PERIOD = re.compile(
     rf"\b(?:{'|'.join(MONTH_NAMES)})\s+\d{{4}}\b"
     r"|\b\d{4}-\d{2}-\d{2}\b"
@@ -25,7 +25,7 @@ def has_explicit_period(text: str) -> bool:
 
 
 def schema_text(mode: Mode) -> str:
-    """Baca metadata dengan satu login tenant karena semua tenant memakai skema yang sama."""
+    """Read metadata with one tenant login because all tenants use the same schema."""
     namespace = "analytics" if mode == "views" else "public"
     names = sorted(name.split(".")[-1] for name in ALLOWED[mode])
     columns: dict[str, list[str]] = {}
