@@ -97,7 +97,7 @@ The model receives the column list from PostgreSQL, the [metric definitions](sal
 
 ## Tenant access
 
-The API stores a SHA-256 hash of a random token and takes the tenant from that token. PostgreSQL runs the query through the tenant's own login, in a read-only transaction, with a five-second statement timeout and a 1,000-row limit. The row-level security policies key on `current_user`.
+The API stores a SHA-256 hash of a random token and takes the tenant from that token. A token expires after 30 days by default, and all of a tenant's tokens can be revoked at once. PostgreSQL runs the query through the tenant's own login, in a read-only transaction, with a five-second statement timeout and a 1,000-row limit. The row-level security policies key on `current_user`.
 
 The API exposes only seven `analytics` views. The metric views read intermediate views in a private schema through an internal `NOLOGIN` role that is subject to RLS. Tenants have no direct access to the private schema or the transaction tables. Raw-table mode is available only in the evaluation runner, through a separate login. Step logs and traces store the stage, status, token usage and cost. Question text and customer rows are not sent to Jaeger.
 
@@ -113,6 +113,8 @@ OPENROUTER_API_KEY=your_key_here
 docker compose up -d --build
 docker compose exec -T app python -m sales_agent.tokens kafe
 ```
+
+Add `--days 7` for a shorter lifetime (1 to 365 days, 30 by default). `--revoke-all` revokes every token for that business.
 
 Open [the local app](http://127.0.0.1:8000), enter the token printed in the terminal, and ask “Berapa penjualan neto November 2026?” (“What were net sales in November 2026?”). The token is kept for the browser tab's session. The first start fills an empty database with synthetic data for three businesses from January 2025 to November 2026. To see the query stages, select the `sales-analytics-agent` service in [local Jaeger](http://127.0.0.1:16686).
 
