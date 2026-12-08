@@ -1,10 +1,24 @@
 # Sales Analytics Agent
 
-Agen analitik penjualan untuk pemilik UMKM. Aplikasi menjawab pertanyaan berbahasa Indonesia dengan kueri PostgreSQL dan menampilkan tabel sumber angkanya.
+Agen analitik penjualan untuk pemilik UMKM. Aplikasi menjawab pertanyaan berbahasa Indonesia dengan kueri PostgreSQL dan menampilkan tabel sumber angkanya. Aplikasi memakai mode `views` untuk membaca view metrik. Mode `raw` hanya digunakan sebagai pembanding dalam evaluasi.
 
 ![Demo aplikasi dengan hasil penjualan neto kafe dan balasan klarifikasi](docs/demo.gif)
 
 Rekaman memakai model asli dan data demo. Angka penjualan neto kafe sebesar Rp21.152.050 untuk November 2026 dan Rp21.880.850 untuk Oktober 2026 cocok dengan perhitungan Python. Waktu tunggu model dipersingkat dalam video. [Unduh MP4](docs/demo.mp4)
+
+## Baseline evaluasi
+
+**Fase evaluasi ditutup pada 8 Desember 2026.** Baseline yang dibekukan mencakup lima set berisi 80 soal, masing-masing diulang tiga kali per mode. Laporan dan jurnal acuannya tersimpan pada commit `316c994`. [Laporan baseline dan jurnal per set](https://github.com/ihsanfarabi/sales-analytics-agent/blob/316c994a14e760e2074855f490fcae3db2c4446a/docs/perbandingan-raw-views.md)
+
+| Ukuran | `views` (aplikasi) | `raw` (pembanding) |
+| --- | ---: | ---: |
+| Jawaban numerik benar | 219/219 | 132/219 |
+| Tren benar dengan narasi bulan, tahun, dan nilai yang lengkap | 33/33 | 18/33 |
+| Soal ambigu mendapat klarifikasi | 39/39 | 39/39 |
+| Jawaban akhir benar setelah klarifikasi | 39/39 | 19/39 |
+| Biaya untuk 240 percobaan | US$0,13993 | ≥ US$0,7612 |
+
+Biaya `raw` adalah batas bawah karena delapan panggilan mencapai batas waktu sebelum OpenRouter mengirim harga. Evaluasi dibuka kembali jika pengguna menemukan kegagalan nyata, perubahan model atau skema memengaruhi jawaban, atau kebutuhan produk berubah.
 
 ## Target evaluasi
 
@@ -21,7 +35,7 @@ Target ditetapkan sebelum evaluasi model. Evaluasi membandingkan mode tabel ment
 | Kalimat dengan angka tanpa dukungan yang dipertahankan | 0 |
 | Biaya per pertanyaan dan latensi p95 | Dicatat |
 
-## Hasil evaluasi model
+## Riwayat evaluasi model
 
 Pada 40 soal pengembangan yang diulang tiga kali, view metrik menaikkan kecocokan hasil numerik dari **68,6% menjadi 96,2%**. Pada 10 soal baru, delapan memiliki rujukan numerik. Semua 24 percobaan numerik cocok. Target klarifikasi 90% terlewat pada set pengembangan (9/12) dan tercapai pada soal baru (3/3).
 
@@ -61,10 +75,6 @@ Pada 225 percobaan, skor numerik gabungan naik dari 201/204 menjadi 202/204 dan 
 ### Pemulihan perencana dan narasi bulanan
 
 Pada evaluasi setelah perbaikan, keempat set lama mencapai 204/204 hasil numerik benar dengan nol galat. Satu balasan perencana tidak valid pulih pada percobaan berikutnya. Semua 18/18 jawaban tren lama dan 15/15 jawaban pada soal lintas tahun menyebut bulan, tahun, dan nilai rujukan untuk setiap baris. [Tes regresi dan perbandingan evaluasi](docs/evaluasi-retry-dan-tren.md)
-
-### Perbandingan raw dan views pada kelima set
-
-Pada 80 soal yang diulang tiga kali, mode `raw` menjawab benar 132/219 percobaan numerik dan mode `views` benar 219/219. Narasi tren lengkap dengan tabel yang benar tercapai pada 18/33 percobaan `raw` dan 33/33 percobaan `views`. Kedua mode meminta klarifikasi pada 39/39 soal ambigu. Biaya `raw` sedikitnya US$0,7612 dan biaya `views` US$0,13993. Delapan panggilan `raw` mencapai batas waktu sebelum harga tersedia. [Perbandingan per set dan pemeriksaan penyebab](docs/perbandingan-raw-views.md)
 
 ## Cara kerja
 
