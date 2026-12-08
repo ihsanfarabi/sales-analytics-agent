@@ -21,7 +21,7 @@ class QueryFailed(Exception):
 
 
 def run_query(slug: str, mode: Mode, sql: str, max_rows: int = MAX_ROWS) -> QueryResult:
-    """Jalankan SQL yang sudah diperiksa melalui koneksi read-only milik tenant."""
+    """Run the checked SQL through the tenant's read-only connection."""
     if not 1 <= max_rows <= MAX_ROWS:
         raise ValueError(f"max_rows harus antara 1 dan {MAX_ROWS}.")
 
@@ -37,7 +37,7 @@ def run_query(slug: str, mode: Mode, sql: str, max_rows: int = MAX_ROWS) -> Quer
 
 
 def is_empty(result: QueryResult) -> bool:
-    """Kenali hasil tanpa baris dan agregat tunggal yang seluruh nilainya NULL."""
+    """Treat zero rows or a single aggregate row containing only NULLs as empty."""
     if not result.rows:
         return True
     return not result.truncated and len(result.rows) == 1 and all(value is None for value in result.rows[0])

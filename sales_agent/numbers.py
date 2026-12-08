@@ -1,4 +1,4 @@
-"""Periksa angka dalam setiap kalimat jawaban terhadap hasil kueri."""
+"""Check the numbers in each answer sentence against the query results."""
 
 import re
 from datetime import date
@@ -38,7 +38,7 @@ _QUESTION_YEAR = re.compile(r"(?<![\w.,])\d{4}(?!\w|[.,]\d)")
 _UNITS = {"ribu": -3, "rb": -3, "juta": -6, "jt": -6, "miliar": -9, "triliun": -12}
 _AMOUNT = r"(?P<amount>(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?)"
 _SIGN = r"[-−+]?"
-# Pembulatan boleh menyingkat angka, tetapi tidak boleh menggeser nilainya lebih dari 5%.
+# Rounding can shorten a number if it changes the value by at most 5%.
 _MAX_ROUNDING = Decimal("0.05")
 _PERCENTAGE_NAMES = {"persen", "persentase", "percent", "percentage", "pct"}
 _RATIO_NAMES = {"rasio", "ratio"}
@@ -73,7 +73,7 @@ def _matches_amount(match: re.Match, numbers: set[Decimal], scale: int) -> bool:
     quantum = Decimal((0, (1,), claimed.as_tuple().exponent))
     with localcontext(rounding=ROUND_HALF_UP) as ctx:
         for value in numbers:
-            # Sisakan satu digit untuk hasil pembulatan seperti 9,99 menjadi 10.
+            # Allow an extra digit when rounding values such as 9.99 to 10.
             ctx.prec = max(len(value.as_tuple().digits), value.adjusted() + scale - quantum.as_tuple().exponent + 2)
             scaled = value.scaleb(scale)
             if scaled.quantize(quantum) == claimed and abs(scaled - claimed) <= abs(scaled) * _MAX_ROUNDING:
@@ -91,7 +91,7 @@ def _formatted_number(value) -> str | None:
 
 
 def scalar_sentence(result: QueryResult) -> str | None:
-    """Salin satu nilai numerik persis, tanpa menebak satuan atau menjumlahkan baris."""
+    """Copy a single numeric value exactly, without inferring units or adding rows."""
     if result.truncated or len(result.rows) != 1 or len(result.columns) != 1:
         return None
     value = _formatted_number(result.rows[0][0])
@@ -114,7 +114,7 @@ def _month_start(value) -> date | None:
 
 
 def monthly_sentences(result: QueryResult) -> list[str]:
-    """Baca bulan dan semua metrik numerik dari baris yang sama dalam urutan tabel."""
+    """Read the month and all numeric metrics from each row in table order."""
     months = [
         i
         for i, name in enumerate(result.columns)
@@ -144,7 +144,7 @@ def monthly_sentences(result: QueryResult) -> list[str]:
 
 
 def _report_month(match, sentence, question):
-    # Hanya terima bulan tunggal sebagai keterangan metrik, bukan tanggal kejadian.
+    # Accept a single month as the reporting period for a metric. Event dates need separate evidence.
     if not match["month_name"] or match["word_day"] or not _REPORT_PREFIX.fullmatch(sentence[: match.start()]):
         return False
     if len(_MONTH_WORD.findall(question)) != 1 or re.search(
@@ -156,7 +156,7 @@ def _report_month(match, sentence, question):
 
 
 def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
-    """Terima kalimat jika semua angka didukung hasil kueri atau konteks periode dalam pertanyaan."""
+    """Accept a sentence if the query results or the period in the question support every number."""
     numbers, ratios, percentages = set(), set(), set()
     dates, labels = set(), set()
     for index, column in enumerate(result.columns):
@@ -175,7 +175,7 @@ def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
                     numbers.add(number)
                     if is_percentage:
                         percentages.add(number)
-                    # Bilangan bulat seperti jumlah faktur 1 bukan pecahan, jadi tidak mendukung klaim 100%.
+                    # An integer count, such as one invoice, cannot by itself support a claim of 100%.
                     elif is_ratio or (number.copy_abs() <= 1 and number != number.to_integral_value()):
                         ratios.add(number)
             elif isinstance(value, str) and value in sentence and re.search(r"\d", value):
@@ -186,7 +186,7 @@ def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
 
     text = sentence
     if labels:
-        # Terima angka dalam label utuh yang ada di hasil, misalnya nomor faktur.
+        # Accept digits within a complete label from the result, such as an invoice number.
         alternatives = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
         text = re.sub(rf"(?<![\w-])(?:{alternatives})(?![\w-])", " ", text)
     if any(
@@ -197,7 +197,7 @@ def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
     text = _DATE.sub(" ", text)
     years = {int(year) for year in _QUESTION_YEAR.findall(question)} | {y for y, _, _ in dates}
 
-    # Pertahankan tahun yang belum dikenal agar tetap diperiksa sebagai angka hasil SQL.
+    # Leave unfamiliar years in the text for the numeric check against the SQL result.
     text = _YEAR.sub(lambda m: " " if int(m[1]) in years else m[0], text)
     for match in _PERCENT.finditer(text):
         if not (_matches_amount(match, percentages, 0) or _matches_amount(match, ratios, 2)):
@@ -211,7 +211,7 @@ def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
 
 
 def filter_sentences(sentences: list[str], result: QueryResult, question: str = "") -> tuple[list[str], list[str]]:
-    """Pisahkan kalimat yang lolos dan yang dibuang sesuai urutan semula."""
+    """Separate accepted and rejected sentences, preserving their order within each group."""
     kept: list[str] = []
     dropped: list[str] = []
     for sentence in sentences:

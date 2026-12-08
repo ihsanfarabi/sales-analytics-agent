@@ -1,4 +1,4 @@
-"""Siapkan skema dan isi basis data yang masih kosong dengan data demo."""
+"""Set up the schema and populate an empty database with demo data."""
 
 import os
 
@@ -10,7 +10,7 @@ from sales_agent.synth import generate, load
 
 def seed_if_empty(admin: psycopg.Connection) -> bool:
     with admin.transaction():
-        # Setiap transaksi penjualan bergantung pada pelanggan atau produk.
+        # Each sales transaction depends on a customer or product.
         admin.execute("LOCK TABLE public.customers, public.products IN SHARE ROW EXCLUSIVE MODE")
         occupied = admin.execute(
             "SELECT EXISTS (SELECT FROM public.customers) OR EXISTS (SELECT FROM public.products)"

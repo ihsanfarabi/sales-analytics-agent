@@ -169,7 +169,7 @@ def test_metrics_md_names_every_view():
 
 
 def test_return_only_month_and_multiple_payments(db):
-    # Gunakan transaksi terpisah agar data uji ini tidak mengubah data demo.
+    # Use a separate transaction to keep the test data from changing the demo data.
     with psycopg.connect(db) as conn, conn.transaction(force_rollback=True):
         conn.execute("""
             INSERT INTO public.customers VALUES (-1, 1, 'Pembeli uji', 'Solo', '');

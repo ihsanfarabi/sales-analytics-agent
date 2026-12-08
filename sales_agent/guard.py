@@ -32,23 +32,23 @@ ALLOWED: dict[Mode, frozenset[str]] = {
         }
     ),
 }
-# Nama mengikuti SQLGlot: date_trunc menjadi timestamp_trunc, to_char menjadi time_to_str, dan seterusnya.
-# Fungsi di luar daftar ini ditolak, termasuk yang menjalankan SQL dari string seperti query_to_xml.
+# Use SQLGlot's function names, such as timestamp_trunc for date_trunc and time_to_str for to_char.
+# Reject unlisted functions, including those that run SQL from a string, such as query_to_xml.
 ALLOWED_FUNCTIONS = frozenset(
     {
-        # Ekspresi yang diurai SQLGlot sebagai fungsi.
+        # Expressions that SQLGlot parses as functions.
         *("and", "or", "case", "if", "cast", "coalesce", "nullif", "greatest", "least", "exists", "extract"),
-        # Agregat.
+        # Aggregate functions.
         *("sum", "count", "avg", "min", "max", "stddev", "group_concat", "grouping", "percentile_cont"),
-        # Angka.
+        # Numeric functions.
         *("round", "abs", "ceil", "floor", "trunc", "power", "sign"),
-        # Teks.
+        # Text functions.
         *("lower", "upper", "trim", "length", "substring", "replace", "concat", "left", "right", "initcap"),
         *("str_position", "split_part"),
-        # Tanggal.
+        # Date functions.
         *("timestamp_trunc", "current_date", "current_timestamp", "date_from_parts", "time_to_str", "str_to_date"),
         *("age", "exploding_generate_series"),
-        # Window.
+        # Window functions.
         *("row_number", "rank", "dense_rank", "lag", "lead", "ntile", "percent_rank", "first_value", "last_value"),
     }
 )
@@ -72,7 +72,7 @@ def _allowed_table(table: exp.Table, mode: Mode) -> bool:
 
 
 def check_sql(sql: str, mode: Mode) -> str:
-    """Periksa satu SELECT PostgreSQL dan kembalikan teks kueri untuk eksekusi."""
+    """Check a single PostgreSQL SELECT and return the query text for execution."""
     if mode not in ALLOWED:
         raise Rejected("Mode kueri tidak dikenal.")
 

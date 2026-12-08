@@ -36,7 +36,7 @@ def verify(token: str) -> str | None:
 
 
 def revoke_all(slug: str) -> int:
-    """Cabut semua token satu usaha dan kembalikan jumlah token yang dihapus."""
+    """Revoke all tokens for one business and return the number removed."""
     with app_conn() as conn:
         return conn.execute("DELETE FROM app.tokens WHERE slug = %s", (slug,)).rowcount
 

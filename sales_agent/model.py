@@ -30,7 +30,7 @@ class Plan(BaseModel):
 
 
 class InvalidPlan(ValueError):
-    """Balasan model selesai dan ditagihkan, tetapi isinya melanggar skema Plan."""
+    """The model completed and billed the response, but its content violates the Plan schema."""
 
     def __init__(self, usage: dict):
         super().__init__(

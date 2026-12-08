@@ -89,7 +89,7 @@ def test_fixture_contract():
 
 
 def expected_rows(q, data, expected):
-    """Hitung rujukan dari baris sumber di Python."""
+    """Calculate the reference results from the source rows in Python."""
     spec = q["check"]
     slug = q["tenant"]
     metric = spec["metric"]

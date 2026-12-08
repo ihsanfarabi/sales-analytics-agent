@@ -64,7 +64,7 @@ def ask(
                 if log is not None:
                     log(kind, attributes.copy())
                 else:
-                    # Log langkah tidak boleh menggagalkan jawaban atau menutupi error aslinya.
+                    # A logging failure must allow the answer through and preserve the original error.
                     try:
                         with app_conn() as conn:
                             conn.execute(
