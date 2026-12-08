@@ -20,6 +20,8 @@ Rekaman memakai model asli dan data demo. Angka penjualan neto kafe sebesar Rp21
 
 Biaya `raw` adalah batas bawah karena delapan panggilan mencapai batas waktu sebelum OpenRouter mengirim harga. Evaluasi dibuka kembali jika pengguna menemukan kegagalan nyata, perubahan model atau skema memengaruhi jawaban, atau kebutuhan produk berubah.
 
+**Pemeriksaan ulang 8 Desember 2026.** Setelah filter angka diperketat dan guard SQL memblokir fungsi yang menjalankan SQL dari string, mode `views` dijalankan ulang pada kelima set dengan tiga pengulangan. Hasilnya sama dengan baseline: numerik 219/219, klarifikasi 39/39, narasi tren 33/33, tanpa kebocoran. Biayanya US$0,1246 dibanding US$0,1399 pada baseline. Delapan kalimat dibuang dan tiga SQL ditolak sebelum dikoreksi model. Semuanya juga akan dibuang atau ditolak oleh aturan sebelum perubahan ini. [Laporan per set](evals/runs/views-review-fixes-dev.md)
+
 ## Target evaluasi
 
 Target ditetapkan sebelum evaluasi model. Evaluasi membandingkan mode tabel mentah dan mode view metrik pada pertanyaan yang sama.

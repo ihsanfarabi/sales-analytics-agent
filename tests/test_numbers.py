@@ -104,6 +104,17 @@ def test_unrelated_large_number_cannot_supply_percent():
     assert not supported("Diskon 12,5%.", result)
 
 
+def test_integer_one_cannot_supply_percent():
+    result = QueryResult(["jumlah_faktur", "neto"], [(1, Decimal("1500000"))], False)
+    assert not supported("Penjualan naik 100%.", result)
+
+
+def test_rounding_cannot_shift_value_more_than_five_percent():
+    result = QueryResult(["neto"], [(Decimal("1500000"),)], False)
+    assert supported("Penjualan neto Rp1,5 juta.", result)
+    assert not supported("Penjualan neto sekitar Rp2 juta.", result)
+
+
 def test_returned_identifiers_only_support_the_complete_label():
     result = QueryResult(["pelanggan", "faktur", "neto"], [("Pelanggan Kafe 09", "KF-0127", 100000)], False)
     assert supported("Pelanggan Kafe 09 mencatat Rp100.000 pada faktur KF-0127.", result)

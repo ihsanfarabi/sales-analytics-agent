@@ -7,9 +7,10 @@ from pathlib import Path
 from typing import Annotated, Self
 
 import httpx
+import psycopg
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
@@ -54,6 +55,10 @@ def create_app(model: Model | None = None, today: Callable[[], date] = date.toda
     app = FastAPI(title="Analitik Penjualan", lifespan=lifespan)
     if model is None and (key := os.getenv("OPENROUTER_API_KEY")):
         model = OpenRouterModel(key)
+
+    @app.exception_handler(psycopg.OperationalError)
+    def database_unavailable(request, exc):
+        return JSONResponse({"detail": "Basis data sedang tidak tersedia. Coba lagi."}, status_code=503)
 
     @app.get("/", response_class=FileResponse)
     def index():
