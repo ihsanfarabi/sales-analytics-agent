@@ -38,6 +38,16 @@ def test_no_or_bad_token_is_401(db):
             assert response.headers["www-authenticate"] == "Bearer"
 
 
+def test_database_outage_is_503(monkeypatch):
+    def down(token):
+        raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr("sales_agent.web.verify", down)
+    with TestClient(create_app(FakeModel([], []))) as client:
+        response = client.post("/api/ask", headers={"Authorization": "Bearer x"}, json={"question": QUESTION})
+    assert response.status_code == 503
+
+
 def test_tenant_comes_from_token(load_demo, headers):
     model = FakeModel([QUERY], [Answer(sentences=[])])
     with TestClient(create_app(model, lambda: TODAY)) as client:

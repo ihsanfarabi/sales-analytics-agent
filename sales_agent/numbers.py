@@ -38,6 +38,8 @@ _QUESTION_YEAR = re.compile(r"(?<![\w.,])\d{4}(?!\w|[.,]\d)")
 _UNITS = {"ribu": -3, "rb": -3, "juta": -6, "jt": -6, "miliar": -9, "triliun": -12}
 _AMOUNT = r"(?P<amount>(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?)"
 _SIGN = r"[-−+]?"
+# Pembulatan boleh menyingkat angka, tetapi tidak boleh menggeser nilainya lebih dari 5%.
+_MAX_ROUNDING = Decimal("0.05")
 _PERCENTAGE_NAMES = {"persen", "persentase", "percent", "percentage", "pct"}
 _RATIO_NAMES = {"rasio", "ratio"}
 _PERCENT = re.compile(rf"(?<![\w.,])(?P<sign>{_SIGN}){_AMOUNT}\s*(?:%|persen\b)", re.IGNORECASE)
@@ -73,7 +75,8 @@ def _matches_amount(match: re.Match, numbers: set[Decimal], scale: int) -> bool:
         for value in numbers:
             # Sisakan satu digit untuk hasil pembulatan seperti 9,99 menjadi 10.
             ctx.prec = max(len(value.as_tuple().digits), value.adjusted() + scale - quantum.as_tuple().exponent + 2)
-            if value.scaleb(scale).quantize(quantum) == claimed:
+            scaled = value.scaleb(scale)
+            if scaled.quantize(quantum) == claimed and abs(scaled - claimed) <= abs(scaled) * _MAX_ROUNDING:
                 return True
     return False
 
@@ -172,7 +175,8 @@ def supported(sentence: str, result: QueryResult, question: str = "") -> bool:
                     numbers.add(number)
                     if is_percentage:
                         percentages.add(number)
-                    elif is_ratio or number.copy_abs() <= 1:
+                    # Bilangan bulat seperti jumlah faktur 1 bukan pecahan, jadi tidak mendukung klaim 100%.
+                    elif is_ratio or (number.copy_abs() <= 1 and number != number.to_integral_value()):
                         ratios.add(number)
             elif isinstance(value, str) and value in sentence and re.search(r"\d", value):
                 if any(ch.isalpha() for ch in value) and not any(

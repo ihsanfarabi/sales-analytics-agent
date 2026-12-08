@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -5,6 +6,7 @@ from datetime import date
 from typing import Literal
 from uuid import uuid4
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 from sales_agent.db import Mode, app_conn
@@ -14,6 +16,8 @@ from sales_agent.model import InvalidPlan, Model
 from sales_agent.numbers import filter_sentences, monthly_sentences, scalar_sentence
 from sales_agent.prompt import answer_messages, has_explicit_period, plan_messages
 from sales_agent.telemetry import span
+
+logger = logging.getLogger(__name__)
 
 MAX_RETRIES = 2
 NO_DATA = "Tidak ada data untuk pertanyaan itu."
@@ -60,11 +64,15 @@ def ask(
                 if log is not None:
                     log(kind, attributes.copy())
                 else:
-                    with app_conn() as conn:
-                        conn.execute(
-                            "INSERT INTO app.steps (request_id, kind, payload) VALUES (%s,%s,%s)",
-                            (request_id, kind, Jsonb(attributes)),
-                        )
+                    # Log langkah tidak boleh menggagalkan jawaban atau menutupi error aslinya.
+                    try:
+                        with app_conn() as conn:
+                            conn.execute(
+                                "INSERT INTO app.steps (request_id, kind, payload) VALUES (%s,%s,%s)",
+                                (request_id, kind, Jsonb(attributes)),
+                            )
+                    except psycopg.Error:
+                        logger.warning("Gagal mencatat langkah %s.", kind, exc_info=True)
 
     def add_usage(usage):
         for key in result.usage:

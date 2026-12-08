@@ -87,6 +87,10 @@ def test_rejects_unlisted_source(mode, query):
         "select lo_import('x')",
         "select lo_export(1, 'x')",
         "select pg_catalog.current_setting('application_name')",
+        "select query_to_xml('select * from public.invoices', true, false, '')",
+        "select table_to_xmlschema('public.invoices', true, false, '')",
+        "select version()",
+        "select inet_server_addr()",
     ],
 )
 def test_rejects_invalid_or_prohibited_sql(mode, query):

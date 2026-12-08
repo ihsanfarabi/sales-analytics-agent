@@ -32,6 +32,15 @@ def test_query_path_and_step_log(load_demo, db):
     assert all(QUESTION not in str(payload) and TEXT not in str(payload) for _, _, payload in logs)
 
 
+def test_step_log_failure_keeps_the_answer(load_demo, monkeypatch):
+    def broken():
+        raise psycopg.OperationalError("app_writer tidak bisa login")
+
+    monkeypatch.setattr("sales_agent.ask.app_conn", broken)
+    result = ask(FakeModel([GOOD], [Answer(sentences=[TEXT])]), "kafe", QUESTION, today=TODAY)
+    assert (result.action, result.sentences) == ("query", [TEXT])
+
+
 @pytest.mark.parametrize(
     "bad",
     [

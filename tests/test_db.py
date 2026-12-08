@@ -84,12 +84,29 @@ def test_setup_preserves_existing_rows(two_tenants, db):
         assert conn.execute("SELECT tenant_id FROM invoices").fetchall() == [(2,)]
 
 
+def test_setup_applies_changed_passwords(db, monkeypatch):
+    monkeypatch.setenv("TENANT_DB_PASSWORD", "rotated-tenant")
+    monkeypatch.setenv("APP_DB_PASSWORD", "rotated-app")
+    try:
+        setup(db)
+        with tenant_conn("kafe", "views") as conn, app_conn() as app:
+            assert conn.execute("SELECT current_user").fetchone() == ("t_kafe",)
+            assert app.execute("SELECT current_user").fetchone() == ("app_writer",)
+    finally:
+        monkeypatch.undo()
+        setup(db)
+    with tenant_conn("kafe", "views") as conn:
+        assert conn.execute("SELECT current_user").fetchone() == ("t_kafe",)
+
+
 @pytest.mark.parametrize("role", ["t_kafe", "app_writer"])
 def test_schema_rejects_existing_non_login_role(db, role):
     from sales_agent.db import SQL_DIR
 
     with psycopg.connect(db) as admin, admin.transaction(force_rollback=True):
         admin.execute(sql.SQL("ALTER ROLE {} NOLOGIN").format(sql.Identifier(role)))
+        for name in ("sales.setup_tenant_password", "sales.setup_app_password"):
+            admin.execute("SELECT set_config(%s, 'unused', true)", (name,))
         with pytest.raises(errors.RaiseException, match="Unsafe"):
             with admin.transaction():
                 admin.execute((SQL_DIR / "schema.sql").read_text())

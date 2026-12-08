@@ -32,7 +32,18 @@ ALLOWED: dict[Mode, frozenset[str]] = {
         }
     ),
 }
-_BLOCKED_FUNCTIONS = {"current_setting", "set_config", "dblink", "lo_import", "lo_export"}
+_BLOCKED_FUNCTIONS = {
+    "current_setting",
+    "set_config",
+    "dblink",
+    "lo_import",
+    "lo_export",
+    "current_version",
+    "inet_server_addr",
+    "inet_server_port",
+    "inet_client_addr",
+    "inet_client_port",
+}
 _FENCE = re.compile(r"```(?:sql)?[ \t]*\r?\n(.*?)\r?\n[ \t]*```", re.IGNORECASE | re.DOTALL)
 
 
@@ -72,7 +83,8 @@ def check_sql(sql: str, mode: Mode) -> str:
 
         for function in tree.find_all(exp.Func):
             name = (function.name if isinstance(function, exp.Anonymous) else function.sql_name()).lower()
-            if name.startswith("pg_") or name in _BLOCKED_FUNCTIONS:
+            # Fungsi *_to_xml menjalankan SQL di dalam string dan melewati daftar sumber.
+            if name.startswith("pg_") or "_to_xml" in name or name in _BLOCKED_FUNCTIONS:
                 raise Rejected(f"Fungsi {name} tidak diizinkan.")
 
         for scope in traverse_scope(tree):

@@ -84,9 +84,9 @@ BEGIN
     FOREACH slug IN ARRAY ARRAY['bangunan','distributor','kafe'] LOOP
         FOREACH role_name IN ARRAY ARRAY['t_' || slug, 't_' || slug || '_raw'] LOOP
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = role_name) THEN
-                EXECUTE format('CREATE ROLE %I LOGIN NOINHERIT PASSWORD %L', role_name,
-                               current_setting('sales.setup_tenant_password'));
+                EXECUTE format('CREATE ROLE %I LOGIN NOINHERIT', role_name);
             END IF;
+            EXECUTE format('ALTER ROLE %I PASSWORD %L', role_name, current_setting('sales.setup_tenant_password'));
             managed_roles := array_append(managed_roles, role_name);
             EXECUTE format('ALTER ROLE %I SET default_transaction_read_only = on', role_name);
             EXECUTE format('GRANT SELECT ON public.tenants TO %I', role_name);
@@ -96,9 +96,9 @@ BEGIN
         END LOOP;
     END LOOP;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_writer') THEN
-        EXECUTE format('CREATE ROLE app_writer LOGIN NOINHERIT PASSWORD %L',
-                       current_setting('sales.setup_app_password'));
+        CREATE ROLE app_writer LOGIN NOINHERIT;
     END IF;
+    EXECUTE format('ALTER ROLE app_writer PASSWORD %L', current_setting('sales.setup_app_password'));
     SELECT rolname INTO role_name
     FROM pg_roles r
     WHERE r.rolname = ANY(managed_roles) AND (
