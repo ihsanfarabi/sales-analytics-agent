@@ -32,12 +32,12 @@ ALLOWED: dict[Mode, frozenset[str]] = {
         }
     ),
 }
+_BLOCKED_PREFIXES = ("pg_", "dblink", "lo_")
 _BLOCKED_FUNCTIONS = {
     "current_setting",
     "set_config",
-    "dblink",
-    "lo_import",
-    "lo_export",
+    "ts_stat",
+    "ts_rewrite",
     "current_version",
     "inet_server_addr",
     "inet_server_port",
@@ -83,8 +83,8 @@ def check_sql(sql: str, mode: Mode) -> str:
 
         for function in tree.find_all(exp.Func):
             name = (function.name if isinstance(function, exp.Anonymous) else function.sql_name()).lower()
-            # Fungsi *_to_xml menjalankan SQL di dalam string dan melewati daftar sumber.
-            if name.startswith("pg_") or "_to_xml" in name or name in _BLOCKED_FUNCTIONS:
+            # Fungsi *_to_xml, ts_stat, dan ts_rewrite menjalankan SQL di dalam string dan melewati daftar sumber.
+            if name.startswith(_BLOCKED_PREFIXES) or "_to_xml" in name or name in _BLOCKED_FUNCTIONS:
                 raise Rejected(f"Fungsi {name} tidak diizinkan.")
 
         for scope in traverse_scope(tree):
