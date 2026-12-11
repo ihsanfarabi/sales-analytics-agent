@@ -10,7 +10,7 @@ SQL_DIR = Path(__file__).with_name("sql")
 
 
 def setup(admin_url: str) -> None:
-    """Apply the schema. Use the configured passwords when first creating roles in the cluster."""
+    """Apply the schema, creating missing roles and setting their passwords from the environment."""
     with psycopg.connect(admin_url) as admin:
         admin.execute("SELECT pg_advisory_xact_lock(532119, 1)")
         admin.execute("SELECT set_config('sales.setup_tenant_password', %s, true)", (_tenant_password(),))
